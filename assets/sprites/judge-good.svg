@@ -1,49 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 160">
-  <defs>
-    <linearGradient id="bluePlate" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#002b4d"/>
-      <stop offset="50%" stop-color="#00182e"/>
-      <stop offset="100%" stop-color="#000a14"/>
-    </linearGradient>
-    <linearGradient id="blueRim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#d6f6ff"/>
-      <stop offset="30%" stop-color="#2ec5ff"/>
-      <stop offset="55%" stop-color="#ffffff"/>
-      <stop offset="80%" stop-color="#0077cc"/>
-      <stop offset="100%" stop-color="#80dfff"/>
-    </linearGradient>
-    <linearGradient id="blueText" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="24%" stop-color="#b3ecff"/>
-      <stop offset="50%" stop-color="#1fbfff"/>
-      <stop offset="56%" stop-color="#004980"/>
-      <stop offset="80%" stop-color="#38caff"/>
-      <stop offset="100%" stop-color="#ccf2ff"/>
-    </linearGradient>
-    <filter id="blueGlow" x="-15%" y="-25%" width="130%" height="150%">
-      <feGaussianBlur stdDeviation="5" result="blur"/>
-      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
-    </filter>
-  </defs>
-
-  <!-- Banner Backing Plate -->
-  <polygon points="62,26 462,26 446,134 46,134" fill="url(#bluePlate)" stroke="url(#blueRim)" stroke-width="6" stroke-linejoin="round" filter="url(#blueGlow)"/>
-  <polygon points="70,34 452,34 439,126 57,126" fill="none" stroke="#5cd3ff" stroke-width="1.5" opacity="0.6"/>
-
-  <!-- Glossy Banner Top Highlight -->
-  <polygon points="68,32 455,32 448,74 61,74" fill="#ffffff" opacity="0.12"/>
-
-  <!-- Thick Dark Outline + Blue Glossy Word "GOOD" -->
-  <g transform="skewX(-7)">
-    <text x="266" y="114" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="96" letter-spacing="6"
-          stroke="#001226" stroke-width="18" stroke-linejoin="round" fill="#001226">GOOD</text>
-    <text x="266" y="110" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="96" letter-spacing="6"
-          stroke="#003966" stroke-width="8" stroke-linejoin="round" fill="url(#blueText)">GOOD</text>
-  </g>
-
-  <!-- Cyan Sparkle Accents -->
-  <g fill="#ffffff" stroke="#00b7ff" stroke-width="1.5" filter="url(#blueGlow)">
-    <polygon points="72,50 75,59 84,62 75,65 72,74 69,65 60,62 69,59"/>
-    <polygon points="440,44 443,53 452,56 443,59 440,68 437,59 428,56 437,53"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 140" fill="none">
+  <polygon points="28,18 496,18 484,122 16,122" fill="#0c0e14" fill-opacity="0.92" stroke="#24e0ff" stroke-width="3"/>
+  <rect x="34" y="34" width="6" height="72" fill="#24e0ff"/>
+  <rect x="472" y="34" width="6" height="72" fill="#24e0ff"/>
+  <text x="256" y="96" text-anchor="middle" font-family="'Bahnschrift', 'DIN Condensed', 'Liberation Sans Narrow', sans-serif" font-weight="800" font-size="76" letter-spacing="14" fill="#24e0ff">GOOD</text>
 </svg>

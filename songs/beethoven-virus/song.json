@@ -2,9 +2,11 @@
   "title": "Beethoven Virus",
   "artist": "BanYa",
   "audio": "audio.mp3",
-  "cover": "cover.svg",
+  "cover": "cover.png",
   "bpm": 156,
   "offset": 0.354,
+  "previewStart": 25.0,
+  "previewDuration": 24.0,
   "bombGap": 1,
   "charts": {
     "easy": "easy.json",

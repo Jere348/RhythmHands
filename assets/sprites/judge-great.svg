@@ -1,50 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 160">
-  <defs>
-    <linearGradient id="greenPlate" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#0b3b00"/>
-      <stop offset="50%" stop-color="#062200"/>
-      <stop offset="100%" stop-color="#021100"/>
-    </linearGradient>
-    <linearGradient id="greenRim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#e5ffcc"/>
-      <stop offset="30%" stop-color="#7dff3a"/>
-      <stop offset="55%" stop-color="#ffffff"/>
-      <stop offset="80%" stop-color="#29b800"/>
-      <stop offset="100%" stop-color="#a2ff66"/>
-    </linearGradient>
-    <linearGradient id="greenText" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="24%" stop-color="#d2ff99"/>
-      <stop offset="50%" stop-color="#66ff1a"/>
-      <stop offset="56%" stop-color="#196600"/>
-      <stop offset="80%" stop-color="#7dff3a"/>
-      <stop offset="100%" stop-color="#e3ffb8"/>
-    </linearGradient>
-    <filter id="greenGlow" x="-15%" y="-25%" width="130%" height="150%">
-      <feGaussianBlur stdDeviation="5" result="blur"/>
-      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
-    </filter>
-  </defs>
-
-  <!-- Banner Backing Plate -->
-  <polygon points="48,26 476,26 460,134 32,134" fill="url(#greenPlate)" stroke="url(#greenRim)" stroke-width="6" stroke-linejoin="round" filter="url(#greenGlow)"/>
-  <polygon points="56,34 466,34 453,126 43,126" fill="none" stroke="#88ff4d" stroke-width="1.5" opacity="0.6"/>
-
-  <!-- Glossy Banner Top Highlight -->
-  <polygon points="54,32 469,32 462,74 47,74" fill="#ffffff" opacity="0.12"/>
-
-  <!-- Thick Dark Outline + Green Glossy Word "GREAT" -->
-  <g transform="skewX(-7)">
-    <text x="266" y="114" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="96" letter-spacing="5"
-          stroke="#051c00" stroke-width="18" stroke-linejoin="round" fill="#051c00">GREAT</text>
-    <text x="266" y="110" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="96" letter-spacing="5"
-          stroke="#134d00" stroke-width="8" stroke-linejoin="round" fill="url(#greenText)">GREAT</text>
-  </g>
-
-  <!-- Neon Sparkles -->
-  <g fill="#ffffff" stroke="#5eff00" stroke-width="1.5" filter="url(#greenGlow)">
-    <polygon points="54,48 58,60 70,64 58,68 54,80 50,68 38,64 50,60"/>
-    <polygon points="458,42 462,54 474,58 462,62 458,74 454,62 442,58 454,54"/>
-    <polygon points="418,116 421,124 429,127 421,130 418,138 415,130 407,127 415,124"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 140" fill="none">
+  <polygon points="28,18 496,18 484,122 16,122" fill="#0c0e14" fill-opacity="0.92" stroke="#2ee6a8" stroke-width="3"/>
+  <rect x="34" y="34" width="6" height="72" fill="#2ee6a8"/>
+  <rect x="472" y="34" width="6" height="72" fill="#2ee6a8"/>
+  <text x="256" y="96" text-anchor="middle" font-family="'Bahnschrift', 'DIN Condensed', 'Liberation Sans Narrow', sans-serif" font-weight="800" font-size="76" letter-spacing="12" fill="#2ee6a8">GREAT</text>
 </svg>

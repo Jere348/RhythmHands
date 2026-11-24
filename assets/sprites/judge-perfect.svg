@@ -1,57 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 160">
-  <defs>
-    <linearGradient id="goldPlate" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#4d2c00"/>
-      <stop offset="50%" stop-color="#2b1700"/>
-      <stop offset="100%" stop-color="#140900"/>
-    </linearGradient>
-    <linearGradient id="goldRim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fff8b0"/>
-      <stop offset="25%" stop-color="#ffcc00"/>
-      <stop offset="50%" stop-color="#fffef0"/>
-      <stop offset="75%" stop-color="#e68a00"/>
-      <stop offset="100%" stop-color="#ffdd44"/>
-    </linearGradient>
-    <linearGradient id="goldText" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="22%" stop-color="#fff380"/>
-      <stop offset="50%" stop-color="#ffbb00"/>
-      <stop offset="56%" stop-color="#9e4f00"/>
-      <stop offset="78%" stop-color="#ffd000"/>
-      <stop offset="100%" stop-color="#fff6a1"/>
-    </linearGradient>
-    <filter id="goldGlow" x="-15%" y="-25%" width="130%" height="150%">
-      <feGaussianBlur stdDeviation="5" result="blur"/>
-      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
-    </filter>
-  </defs>
-
-  <!-- Banner Backing Plate -->
-  <polygon points="34,26 490,26 474,134 18,134" fill="url(#goldPlate)" stroke="url(#goldRim)" stroke-width="6" stroke-linejoin="round" filter="url(#goldGlow)"/>
-  <polygon points="42,34 480,34 467,126 29,126" fill="none" stroke="#ffdd55" stroke-width="1.5" opacity="0.6"/>
-
-  <!-- Glossy Banner Top Highlight -->
-  <polygon points="40,32 483,32 476,74 33,74" fill="#ffffff" opacity="0.12"/>
-
-  <!-- Thick Dark Outline + Gold Metallic Word "PERFECT" -->
-  <g transform="skewX(-7)">
-    <text x="266" y="113" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="92" letter-spacing="4"
-          stroke="#1c0b00" stroke-width="18" stroke-linejoin="round" fill="#1c0b00">PERFECT</text>
-    <text x="266" y="109" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="92" letter-spacing="4"
-          stroke="#592800" stroke-width="8" stroke-linejoin="round" fill="url(#goldText)">PERFECT</text>
-  </g>
-
-  <!-- Star Sparkles -->
-  <g fill="#ffffff" stroke="#ffbb00" stroke-width="1.5" filter="url(#goldGlow)">
-    <!-- Left big sparkle -->
-    <polygon points="34,42 39,56 54,61 39,66 34,80 29,66 14,61 29,56"/>
-    <!-- Right big sparkle -->
-    <polygon points="476,34 481,48 496,53 481,58 476,72 471,58 456,53 471,48"/>
-    <!-- Top center sparkle -->
-    <polygon points="248,10 251,21 262,24 251,27 248,38 245,27 234,24 245,21"/>
-    <!-- Bottom right sparkle -->
-    <polygon points="434,116 437,126 447,129 437,132 434,142 431,132 421,129 431,126"/>
-    <!-- Bottom left sparkle -->
-    <polygon points="82,118 85,126 93,129 85,132 82,140 79,132 71,129 79,126"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 140" fill="none">
+  <polygon points="28,18 496,18 484,122 16,122" fill="#0c0e14" fill-opacity="0.92" stroke="#f5c84c" stroke-width="3"/>
+  <polygon points="28,18 496,18 493,30 25,30" fill="#f5c84c" fill-opacity="0.22"/>
+  <rect x="34" y="34" width="6" height="72" fill="#f5c84c"/>
+  <rect x="472" y="34" width="6" height="72" fill="#f5c84c"/>
+  <text x="256" y="96" text-anchor="middle" font-family="'Bahnschrift', 'DIN Condensed', 'Liberation Sans Narrow', sans-serif" font-weight="800" font-size="76" letter-spacing="10" fill="#f5c84c">PERFECT</text>
 </svg>

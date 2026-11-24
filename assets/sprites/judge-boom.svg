@@ -1,48 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 160">
-  <defs>
-    <radialGradient id="boomBurstOuter" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="#fff200"/>
-      <stop offset="55%" stop-color="#ff5e00"/>
-      <stop offset="100%" stop-color="#bd0000"/>
-    </radialGradient>
-    <radialGradient id="boomBurstInner" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="60%" stop-color="#ffe600"/>
-      <stop offset="100%" stop-color="#ff7300"/>
-    </radialGradient>
-    <linearGradient id="boomText" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="25%" stop-color="#fff04d"/>
-      <stop offset="55%" stop-color="#ff7b00"/>
-      <stop offset="62%" stop-color="#cc1100"/>
-      <stop offset="88%" stop-color="#ffae00"/>
-      <stop offset="100%" stop-color="#ffff99"/>
-    </linearGradient>
-    <filter id="boomGlow" x="-15%" y="-25%" width="130%" height="150%">
-      <feGaussianBlur stdDeviation="4" result="blur"/>
-      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
-    </filter>
-  </defs>
-
-  <!-- Outer Comic Explosion Burst -->
-  <polygon points="256,4 294,28 352,6 372,34 446,12 436,48 504,44 468,78 508,112 448,116 468,150 398,132 376,156 322,134 282,158 256,134 226,158 188,134 134,156 112,132 42,150 64,116 4,112 44,78 8,44 76,48 66,12 140,34 160,6 218,28"
-           fill="url(#boomBurstOuter)" stroke="#1a0000" stroke-width="5" stroke-linejoin="round" filter="url(#boomGlow)"/>
-
-  <!-- Inner Yellow-White Impact Starburst -->
-  <polygon points="256,18 286,42 338,24 354,48 418,32 408,62 464,62 432,84 466,108 410,108 422,136 366,118 346,142 302,120 272,142 256,120 238,142 208,120 164,142 144,118 88,136 100,108 46,108 78,84 48,62 104,62 94,32 158,48 174,24 226,42"
-           fill="url(#boomBurstInner)" opacity="0.88"/>
-
-  <!-- Comic Action Speed Lines & Flying Debris Dots -->
-  <circle cx="28" cy="24" r="6" fill="#ffae00" stroke="#1a0000" stroke-width="2"/>
-  <circle cx="484" cy="24" r="7" fill="#ff3c00" stroke="#1a0000" stroke-width="2"/>
-  <circle cx="22" cy="138" r="5" fill="#ffe600" stroke="#1a0000" stroke-width="2"/>
-  <circle cx="488" cy="136" r="6" fill="#ffe600" stroke="#1a0000" stroke-width="2"/>
-
-  <!-- Explosive "¡BOOM!" Text -->
-  <g transform="rotate(-2 256 80)">
-    <text x="256" y="115" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="94" letter-spacing="4"
-          stroke="#140000" stroke-width="20" stroke-linejoin="round" fill="#140000">¡BOOM!</text>
-    <text x="256" y="111" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="94" letter-spacing="4"
-          stroke="#660800" stroke-width="8" stroke-linejoin="round" fill="url(#boomText)">¡BOOM!</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 140" fill="none">
+  <polygon points="28,18 496,18 484,122 16,122" fill="#1a0b06" fill-opacity="0.94" stroke="#ff6b2b" stroke-width="3.5"/>
+  <rect x="34" y="34" width="8" height="72" fill="#ff6b2b"/>
+  <rect x="470" y="34" width="8" height="72" fill="#ff6b2b"/>
+  <text x="256" y="96" text-anchor="middle" font-family="'Bahnschrift', 'DIN Condensed', 'Liberation Sans Narrow', sans-serif" font-weight="800" font-size="74" letter-spacing="10" fill="#ff7838">IMPACT</text>
 </svg>

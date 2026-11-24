@@ -13,6 +13,9 @@ const MIME = {
   '.wasm': 'application/wasm',
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.task': 'application/octet-stream',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
@@ -34,6 +37,8 @@ protocol.registerSchemesAsPrivileged([{
     stream: true,
   },
 }]);
+
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 function isAppURL(value) {
   try {

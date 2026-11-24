@@ -14,7 +14,8 @@
     "electron-builder": "^26.0.0"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "1.2.3"
+    "@mediapipe/tasks-vision": "1.2.3",
+    "audiomotion-analyzer": "^4.5.4"
   },
   "version": "1.0.0",
   "description": "Juego de ritmo con seguimiento de manos",
@@ -35,6 +36,7 @@
       "assets/**",
       "electron/**",
       "node_modules/@mediapipe/tasks-vision/**",
+      "node_modules/audiomotion-analyzer/**",
       "!songs/**",
       "!tools/**",
       "!README*",

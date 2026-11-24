@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140" fill="none">
+  <rect x="4" y="4" width="312" height="132" fill="#0d1018" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+  <line x1="24" y1="34" x2="236" y2="34" stroke="rgba(255,255,255,0.14)"/>
+  <line x1="24" y1="70" x2="236" y2="70" stroke="rgba(255,255,255,0.22)"/>
+  <line x1="24" y1="106" x2="236" y2="106" stroke="rgba(255,255,255,0.14)"/>
+  <line x1="236" y1="18" x2="236" y2="122" stroke="#f5c84c" stroke-width="2.5"/>
+  <!-- Approach laser + diamonds at high, mid, low -->
+  <line x1="168" y1="34" x2="236" y2="34" stroke="#24e0ff" stroke-width="2" stroke-dasharray="4 3" opacity="0.7"/>
+  <polygon points="168,20 182,34 168,48 154,34" fill="#24e0ff" stroke="#ffffff" stroke-width="2"/>
+  <polygon points="106,58 118,70 106,82 94,70" fill="#24e0ff" fill-opacity="0.75" stroke="#ffffff" stroke-width="1.8"/>
+  <polygon points="56,94 68,106 56,118 44,106" fill="#24e0ff" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.6"/>
+  <!-- Catch halo + reticle at matching pitch -->
+  <rect x="228" y="16" width="16" height="36" rx="8" fill="#f5c84c" fill-opacity="0.22" stroke="#f5c84c" stroke-width="1.5"/>
+  <polygon points="252,34 234,24 239,34 234,44" fill="#ffffff" stroke="#24e0ff" stroke-width="2"/>
+  <text x="278" y="38" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" fill="#f5c84c">ALTO</text>
+  <text x="278" y="74" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" fill="#8b93a6">MED</text>
+  <text x="278" y="110" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" fill="#8b93a6">BAJO</text>
+</svg>

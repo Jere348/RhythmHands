@@ -4,9 +4,9 @@ const LANES = 4;
 const ZNEAR = -0.35, ZFAR = 9; // highway depth range (z = distance ahead of the hit line)
 const FONT = "Impact, 'Arial Black', 'Liberation Sans', sans-serif";
 const TYPE_COLOR = { fist: '#ff4a2e', open: '#2ec5ff', peace: '#7dff3a', bomb: '#ff8a1a' };
-const LANE_COLOR = ['#ff3b8b', '#ffb52e', '#2ee6a8', '#4a8dff'];
-const HAND_COLOR = ['#7af0ff', '#ff7ad9'];
-const EMOJI = { fist: '✊', open: '✋', peace: '✌️', bomb: '💣' };
+const LANE_COLOR = ['#24e0ff', '#f5c84c', '#2ee6a8', '#ff2e55'];
+const HAND_COLOR = ['#24e0ff', '#ff2e55'];
+const FALLBACK_MARK = { fist: 'P', open: 'A', peace: 'V', bomb: 'X' };
 const MULT_COLOR = ['#ffffff', '#ffb52e', '#5dff8a', '#c77dff'];
 const DIFF_NAME = { easy: 'FÁCIL', normal: 'MEDIO', hard: 'DIFÍCIL' };
 const SPRITES = [ // [key, file, w, h]; pre-rasterized once so per-frame scaling is a cheap bitmap blit
@@ -204,14 +204,35 @@ export class Renderer {
       g.lineTo(x0 + Math.sin(ang + spread) * len, Math.cos(ang + spread) * len);
       g.fill();
     }
-    // equalizer along the horizon
-    const bars = 48, bw = W / bars;
-    for (let i = 0; i < bars; i++) {
-      const n = Math.abs(Math.sin(i * 12.9898 + Math.floor(t * 8) * 0.7) * Math.sin(i * 0.37 + t * 2.1));
-      const h = H * 0.11 * (0.15 + n * 0.85) * (0.6 + pulse * 0.6);
-      const hue = 280 + (i / bars) * 120;
-      g.fillStyle = `hsla(${hue % 360},100%,60%,0.35)`;
-      g.fillRect(i * bw + 1, this.horizonY - h, bw - 2, h);
+    // Logarithmic audio spectrum along the horizon (live audioMotion-analyzer bars)
+    const audioBars = this.run?.audioViz?.getBars?.() || [];
+    const vizStyle = this.run?.audioViz?.style;
+    if (audioBars.length) {
+      const count = audioBars.length;
+      const bw = W / count;
+      const maxH = H * (vizStyle?.heightFrac ?? 0.16);
+      const grad = g.createLinearGradient(0, 0, W, 0);
+      grad.addColorStop(0, vizStyle?.colorLow || '#24e0ff');
+      grad.addColorStop(0.56, vizStyle?.colorMid || '#f5c84c');
+      grad.addColorStop(1, vizStyle?.colorHigh || '#ff2e55');
+      g.save();
+      g.globalAlpha = vizStyle?.alpha ?? 0.45;
+      g.fillStyle = grad;
+      for (let i = 0; i < count; i++) {
+        const val = clamp(audioBars[i].value?.[0] || 0, 0, 1);
+        const h = Math.max(2, val * maxH);
+        g.fillRect(i * bw + 1.5, this.horizonY - h, Math.max(2, bw - 3), h);
+      }
+      g.restore();
+    } else {
+      const bars = 48, bw = W / bars;
+      for (let i = 0; i < bars; i++) {
+        const n = Math.abs(Math.sin(i * 12.9898 + Math.floor(t * 8) * 0.7) * Math.sin(i * 0.37 + t * 2.1));
+        const h = H * 0.11 * (0.15 + n * 0.85) * (0.6 + pulse * 0.6);
+        const hue = 280 + (i / bars) * 120;
+        g.fillStyle = `hsla(${hue % 360},100%,60%,0.35)`;
+        g.fillRect(i * bw + 1, this.horizonY - h, bw - 2, h);
+      }
     }
     // speaker cones pumping with the beat
     for (const side of [-1, 1]) {
@@ -325,8 +346,9 @@ export class Renderer {
       grd.addColorStop(0, '#fff'); grd.addColorStop(0.25, TYPE_COLOR[type]); grd.addColorStop(1, '#000');
       g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
       g.lineWidth = Math.max(2, r * 0.12); g.strokeStyle = type === 'bomb' ? '#ff4d1f' : '#fff'; g.stroke();
-      g.font = `${r * 1.05}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(EMOJI[type], x, y + r * 0.05);
+      g.font = `700 ${r * 0.9}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#ffffff';
+      g.fillText(FALLBACK_MARK[type] || '', x, y + r * 0.04);
     }
     g.globalAlpha = 1;
   }

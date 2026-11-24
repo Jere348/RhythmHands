@@ -7,6 +7,7 @@ import { buildMelodyChart, convertClassicToMelody, evaluateMelodyFrame, MELODY_P
 import { Renderer } from './render.js';
 import { MelodyRenderer } from './melody-render.js';
 import { isPhoneCameraSupported, probePhoneCamera } from './phone-stream.js';
+import { createGameplayAnalyzer } from './visualizer.js';
 
 const getJSON = async (url) => (await fetch(url, { cache: 'no-cache' })).json(); // songs are user-editable mods
 
@@ -209,14 +210,21 @@ async function launch({ songId, diff, mode = 'melody', speed = 1, latency = 60, 
 
   const startAt = actx.currentTime + LEAD;
   let src = null;
-  if (buffer) { src = actx.createBufferSource(); src.buffer = buffer; src.connect(actx.destination); src.start(startAt); }
+  let audioViz = null;
+  if (buffer) {
+    src = actx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(actx.destination);
+    audioViz = createGameplayAnalyzer(actx, src);
+    src.start(startAt);
+  }
 
   const activeRenderer = activeMode === 'melody' ? melodyRenderer : classicRenderer;
   return new Promise((resolve) => {
     run = {
       mode: activeMode,
       renderer: activeRenderer,
-      song, diff, notes, melodyItems, src, startAt, spb: 60 / song.bpm, nextTick: 0, noAudio: !buffer,
+      song, diff, notes, melodyItems, src, audioViz, startAt, spb: 60 / song.bpm, nextTick: 0, noAudio: !buffer,
       speed, latency: latency / 1000,
       end: Math.max(buffer ? buffer.duration : 0, chartEnd), total,
       score: 0, combo: 0, maxCombo: 0, health: 100, counts: { perfect: 0, great: 0, good: 0, miss: 0 },
@@ -236,6 +244,7 @@ const songTime = () => actx.currentTime - run.startAt;
 export const multiplier = (combo) => Math.min(4, 1 + Math.floor(combo / 10)); // x1..x4 like classic rhythm games
 
 function stopGame(quit) {
+  try { run.audioViz?.destroy(); } catch {}
   try { run.src?.stop(); } catch {}
   const c = run.counts, judged = c.perfect + c.great + c.good + c.miss || 1;
   const accuracy = (c.perfect * 100 + c.great * 70 + c.good * 40) / judged;

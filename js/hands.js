@@ -372,7 +372,7 @@ export class Hands {
 
     const facingName = info.facing === 'back' ? 'Trasera' : info.facing === 'front' ? 'Frontal' : `Cám ${info.cameraId}`;
     this.stats.source = 'phone';
-    this.stats.deviceLabel = `${info.deviceName || 'Celular USB'} (${facingName}${info.torch ? ' 🔦' : ''})`;
+    this.stats.deviceLabel = `${info.deviceName || 'Celular USB'} (${facingName}${info.torch ? ' · Luz' : ''})`;
     this.stats.width = info.width || this.video.videoWidth || 0;
     this.stats.height = info.height || this.video.videoHeight || 0;
     this.stats.cameraFps = phoneStream.getFps() || info.requestedFps || 60;
