@@ -92,11 +92,16 @@ async function resolveSongsDir() {
 
 app.whenReady().then(async () => {
   const SONGS_DIR = await resolveSongsDir();
+  const RENDERER_DIR = path.join(ROOT, 'dist-renderer');
   console.info('RhythmHands songs:', SONGS_DIR);
   const asarRoot = app.isPackaged && path.basename(ROOT) === 'app.asar';
   const realRoot = await realpath(ROOT).catch((error) => {
     if (!asarRoot) throw error;
     return ROOT;
+  });
+  const realRendererRoot = await realpath(RENDERER_DIR).catch((error) => {
+    if (!asarRoot) throw error;
+    return RENDERER_DIR;
   });
   const realSongsRoot = await realpath(SONGS_DIR);
   protocol.handle('app', async (request) => {
@@ -104,9 +109,12 @@ app.whenReady().then(async () => {
       if (!isAppURL(request.url)) return new Response('Not found', { status: 404 });
       const pathname = decodeURIComponent(new URL(request.url).pathname);
       const isSong = pathname === '/songs' || pathname.startsWith('/songs/');
-      const root = isSong ? SONGS_DIR : ROOT;
-      const realBase = isSong ? realSongsRoot : realRoot;
-      const relativeURL = isSong ? pathname.slice('/songs'.length) : pathname;
+      const isRootAsset = pathname.startsWith('/assets/') || pathname.startsWith('/node_modules/');
+      const root = isSong ? SONGS_DIR : isRootAsset ? ROOT : RENDERER_DIR;
+      const realBase = isSong ? realSongsRoot : isRootAsset ? realRoot : realRendererRoot;
+      const relativeURL = isSong
+        ? pathname.slice('/songs'.length)
+        : (pathname === '/' ? '/index.html' : pathname);
       const filename = path.resolve(root, `.${relativeURL || '/'}`);
       if (!isInside(root, filename)) return new Response('Not found', { status: 404 });
       // Check symlinks as well as the URL's resolved path.

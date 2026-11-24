@@ -1,12 +1,13 @@
 // Camera (PC/USB webcam or USB-cable Android phone) + MediaPipe HandLandmarker (2 hands)
 // with hybrid Square-ROI missing-hand rescue so profile/pointing hands & both hands track reliably.
-import { FilesetResolver, HandLandmarker } from '../node_modules/@mediapipe/tasks-vision/vision_bundle.mjs';
+import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import { HandTracker } from './gestures.js';
 import { FingerTracker } from './fingers.js';
 import { PhoneCameraStream } from './phone-stream.js';
 
-const WASM = new URL('../node_modules/@mediapipe/tasks-vision/wasm', import.meta.url).href;
-const MODEL = new URL('../assets/models/hand_landmarker.task', import.meta.url).href;
+const baseHref = typeof document !== 'undefined' ? document.baseURI : import.meta.url;
+const WASM = new URL('node_modules/@mediapipe/tasks-vision/wasm', baseHref).href;
+const MODEL = new URL('assets/models/hand_landmarker.task', baseHref).href;
 const BASE_VIDEO_SIZE = { width: { min: 480, ideal: 640, max: 1280 }, height: { min: 270, ideal: 480, max: 720 } };
 const MOTION_WIDTH = 96, MOTION_HEIGHT = 54;
 const ROI_SIZE = 256;

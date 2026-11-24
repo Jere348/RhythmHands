@@ -2,7 +2,7 @@
 // Input JSON: {fps, frames:[{t, hands:[{lm:[[x,y,z]x21], world:[[x,y,z]x21]}]}]}
 // Run: node tools/replay-gestures.mjs landmarks.json [strength=1.4]
 import fs from 'node:fs';
-import { HandTracker } from '../js/gestures.js';
+import { HandTracker } from '../src/engine/gestures.js';
 
 const [file, strength = '1.4'] = process.argv.slice(2);
 const data = JSON.parse(fs.readFileSync(file, 'utf8'));

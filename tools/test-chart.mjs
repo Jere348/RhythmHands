@@ -1,6 +1,6 @@
 // Self-check for js/chart.js. Run: node tools/test-chart.mjs
 import assert from 'node:assert/strict';
-import { buildNotes, judge } from '../js/chart.js';
+import { buildNotes, judge } from '../src/engine/chart.js';
 
 const song = { bpm: 120, offset: 0.5, bombGap: 1 }; // 0.5 s per beat
 const notes = buildNotes(song, { notes: [[4, 0, 'fist'], [6, 2, 'peace'], [8, 0, 'open']] });

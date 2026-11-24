@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FingerTracker, computeFingerPitch, OneEuroFilter } from '../js/fingers.js';
+import { FingerTracker, computeFingerPitch, OneEuroFilter } from '../src/engine/fingers.js';
 import {
   buildMelodyChart,
   convertClassicToMelody,
   evaluateMelodyFrame,
   sampleRibbonPitch,
-} from '../js/melody.js';
+} from '../src/engine/melody.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 

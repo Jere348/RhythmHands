@@ -4,14 +4,20 @@
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
-    "start": "electron .",
+    "dev": "vite",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "test": "node tools/test-gestures.mjs && node tools/test-chart.mjs && node tools/validate-charts.mjs && node tools/test-phone-camera.mjs && node tools/test-melody.mjs",
     "postinstall": "node tools/fetch-model.mjs",
-    "dist": "electron-builder --linux AppImage --win portable",
-    "dist:linux": "electron-builder --linux AppImage"
+    "dist": "vite build && electron-builder --linux AppImage --win portable",
+    "dist:linux": "vite build && electron-builder --linux AppImage"
   },
   "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "electron": "^45.4.1",
-    "electron-builder": "^26.0.0"
+    "electron-builder": "^26.0.0",
+    "svelte": "^5.59.1",
+    "vite": "^8.3.8"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",
@@ -30,15 +36,13 @@
       "assets/tools/*"
     ],
     "files": [
-      "index.html",
-      "css/**",
-      "js/**",
+      "dist-renderer/**",
       "assets/**",
       "electron/**",
       "node_modules/@mediapipe/tasks-vision/**",
-      "node_modules/audiomotion-analyzer/**",
       "!songs/**",
       "!tools/**",
+      "!src/**",
       "!README*",
       "!dist/**",
       "!.claude/**"

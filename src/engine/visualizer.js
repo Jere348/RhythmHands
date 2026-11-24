@@ -1,7 +1,7 @@
 // Logarithmic Audio Spectrum Visualizers powered by audioMotion-analyzer.
 // Every visual & acoustic parameter is read dynamically from global :root CSS variables (--viz-*).
 
-import AudioMotionAnalyzer from '../node_modules/audiomotion-analyzer/src/audioMotion-analyzer.js';
+import AudioMotionAnalyzer from 'audiomotion-analyzer';
 
 const VALID_SCALES = new Set(['log', 'bark', 'mel', 'linear']);
 const VALID_WEIGHTING = new Set(['', 'A', 'B', 'C', 'D', '468']);

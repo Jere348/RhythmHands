@@ -11,7 +11,7 @@ import { createGameplayAnalyzer } from './visualizer.js';
 
 const getJSON = async (url) => (await fetch(url, { cache: 'no-cache' })).json(); // songs are user-editable mods
 
-const canvas = document.getElementById('game'), video = document.getElementById('cam');
+let canvas = null, video = null;
 const LANES = 4, LEAD = 3; // seconds of countdown before the song starts
 const CLASSIC_KEYS = { // keyboard fallback for classic mode
   Digit1: ['fist', 0], Digit2: ['fist', 1], Digit3: ['fist', 2], Digit4: ['fist', 3],
@@ -23,8 +23,22 @@ const MELODY_PRESET_KEYS = {
   Digit1: ['left', 0.14], Digit2: ['left', 0.32], Digit3: ['left', 0.50], Digit4: ['left', 0.68], Digit5: ['left', 0.86],
   Digit6: ['right', 0.14], Digit7: ['right', 0.32], Digit8: ['right', 0.50], Digit9: ['right', 0.68], Digit0: ['right', 0.86],
 };
-const classicRenderer = new Renderer(canvas, video);
-const melodyRenderer = new MelodyRenderer(canvas, video);
+let classicRenderer = null;
+let melodyRenderer = null;
+let loopStarted = false;
+
+export function initGameEngine(canvasEl, videoEl) {
+  canvas = canvasEl;
+  video = videoEl;
+  classicRenderer = new Renderer(canvas, video);
+  melodyRenderer = new MelodyRenderer(canvas, video);
+  classicRenderer.setMirror(cameraMirror);
+  melodyRenderer.setMirror(cameraMirror);
+  if (!loopStarted) {
+    loopStarted = true;
+    requestAnimationFrame(frame);
+  }
+}
 
 // ---------- camera / hands ----------
 let hands = null;
@@ -83,8 +97,8 @@ async function ensureHandsInstance() {
 export async function configureCamera(cameraConfig = {}) {
   const seq = ++configSeq;
   cameraMirror = cameraConfig.mirror !== false;
-  classicRenderer.setMirror(cameraMirror);
-  melodyRenderer.setMirror(cameraMirror);
+  classicRenderer?.setMirror(cameraMirror);
+  melodyRenderer?.setMirror(cameraMirror);
   hands?.setMirror(cameraMirror);
 
   const isPhone = cameraConfig.source === 'phone';
@@ -117,8 +131,8 @@ export async function configureCamera(cameraConfig = {}) {
 
 export function setCameraMirror(mirror) {
   cameraMirror = Boolean(mirror);
-  classicRenderer.setMirror(cameraMirror);
-  melodyRenderer.setMirror(cameraMirror);
+  classicRenderer?.setMirror(cameraMirror);
+  melodyRenderer?.setMirror(cameraMirror);
   hands?.setMirror(cameraMirror);
 }
 
@@ -392,11 +406,10 @@ function frame(t) {
     const fingers = getMelodyFingers(dt);
     updateMelody(now, fingers);
     if (run.health <= 0 || now > run.end) return stopGame(false);
-    melodyRenderer.draw(now, dt, fingers, multiplier(run.combo), hands?.getStats());
+    melodyRenderer?.draw(now, dt, fingers, multiplier(run.combo), hands?.getStats());
   } else {
     updateClassic(now);
     if (run.health <= 0 || now > run.end) return stopGame(false);
-    classicRenderer.draw(now, dt, hands?.hands || [], multiplier(run.combo), hands?.getStats());
+    classicRenderer?.draw(now, dt, hands?.hands || [], multiplier(run.combo), hands?.getStats());
   }
 }
-requestAnimationFrame(frame);

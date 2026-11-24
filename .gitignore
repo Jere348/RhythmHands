@@ -4,3 +4,4 @@ node_modules/
 assets/models/
 assets/tools/
 dist/
+dist-renderer/

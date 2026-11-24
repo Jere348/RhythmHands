@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { parseH264CodecFromAnnexB, hasSpsNal, concatBytes } from '../js/phone-stream.js';
+import { parseH264CodecFromAnnexB, hasSpsNal, concatBytes } from '../src/engine/phone-stream.js';
 
 const require = createRequire(import.meta.url);
 const {

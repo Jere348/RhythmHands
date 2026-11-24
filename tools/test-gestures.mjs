@@ -1,6 +1,6 @@
 // Self-check for js/gestures.js with synthetic landmarks. Run: node tools/test-gestures.mjs
 import assert from 'node:assert/strict';
-import { classifyPose, SwipeDetector, HandTracker } from '../js/gestures.js';
+import { classifyPose, SwipeDetector, HandTracker } from '../src/engine/gestures.js';
 
 // Upright hand centered at (cx, cy); ext = [index, middle, ring, pinky] extended?
 function hand(cx, cy, ext) {
