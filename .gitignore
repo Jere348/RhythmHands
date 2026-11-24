@@ -1,0 +1,6 @@
+.claude/
+songs/*/audio.*
+node_modules/
+assets/models/
+assets/tools/
+dist/

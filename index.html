@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RhythmHands</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Hidden webcam feed required by MediaPipe / Hands engine -->
+  <video id="cam" playsinline muted></video>
+
+  <!-- Animated Concert Background Canvas -->
+  <canvas id="bg" aria-hidden="true"></canvas>
+
+  <!-- Main UI Shell -->
+  <div id="ui-root">
+    <!-- Top persistent header bar (camera status + quick nav hint) -->
+    <header class="top-bar">
+      <div class="brand-mini" id="top-brand" hidden>
+        <span class="brand-rhythm">RHYTHM</span><span class="brand-hands">HANDS</span>
+      </div>
+      <div id="cam-chip" class="cam-chip state-loading" role="status" aria-live="polite">
+        <span class="cam-dot"></span>
+        <span id="cam-chip-text">Cargando cámara y modelo de manos…</span>
+      </div>
+    </header>
+
+    <!-- 1. PORTADA (TITLE SCREEN) -->
+    <section id="screen-title" class="screen is-active" aria-label="Portada">
+      <div class="title-center">
+        <div class="logo-stage">
+          <div class="logo-halo"></div>
+          <img
+            id="title-logo-img"
+            class="title-logo-img"
+            src="assets/sprites/logo.svg"
+            alt="RhythmHands"
+            width="1200"
+            height="400"
+            onerror="this.hidden=true; document.getElementById('title-logo-fallback').hidden=false;"
+          >
+          <div id="title-logo-fallback" class="title-logo-fallback" hidden>
+            <span class="logo-word-1">RHYTHM</span>
+            <span class="logo-word-2">HANDS</span>
+          </div>
+        </div>
+        <p class="title-tagline">SIGUE LA MELODÍA EN EL AIRE CON LA PUNTA DE TUS 2 DEDOS</p>
+
+        <button id="btn-start-title" class="press-start-btn" type="button">
+          <span class="press-start-glow"></span>
+          <span class="press-start-text">PRESIONA ENTER O HAZ CLIC</span>
+        </button>
+      </div>
+
+      <footer class="title-footer">
+        <span class="version-badge">v1.0.0 · EDICIÓN ESCENARIO NEÓN</span>
+        <span class="controls-hint">↑↓←→ NAVEGAR · ENTER ACEPTAR · ESC VOLVER</span>
+      </footer>
+    </section>
+
+    <!-- 2. MENÚ PRINCIPAL -->
+    <section id="screen-main" class="screen" aria-label="Menú principal" hidden>
+      <div class="screen-inner main-menu-layout">
+        <div class="main-menu-hero">
+          <img
+            class="main-menu-logo"
+            src="assets/sprites/logo.svg"
+            alt="RhythmHands"
+            onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+          >
+          <h1 class="main-menu-fallback-title" hidden>RHYTHM<span>HANDS</span></h1>
+          <p class="main-menu-sub">SELECCIONA UN MODO PARA SUBIR AL ESCENARIO</p>
+        </div>
+
+        <nav class="main-menu-nav" aria-label="Opciones principales">
+          <button type="button" class="menu-big-btn primary" data-action="goto-songs" data-nav-idx="0">
+            <span class="btn-accent-bar"></span>
+            <span class="btn-icon">⚡</span>
+            <span class="btn-content">
+              <span class="btn-label">JUGAR</span>
+              <span class="btn-desc">Elige una pista, ajusta la dificultad y rompe el récord</span>
+            </span>
+            <span class="btn-chevron">›</span>
+          </button>
+
+          <button type="button" class="menu-big-btn" data-action="goto-howto" data-nav-idx="1">
+            <span class="btn-accent-bar"></span>
+            <span class="btn-icon">☝️</span>
+            <span class="btn-content">
+              <span class="btn-label">CÓMO JUGAR</span>
+              <span class="btn-desc">Melodía con la punta de tus 2 dedos, cintas neón y modo clásico</span>
+            </span>
+            <span class="btn-chevron">›</span>
+          </button>
+
+          <button type="button" class="menu-big-btn" data-action="goto-settings" data-nav-idx="2">
+            <span class="btn-accent-bar"></span>
+            <span class="btn-icon">🎛️</span>
+            <span class="btn-content">
+              <span class="btn-label">AJUSTES</span>
+              <span class="btn-desc">Cámara (PC o celular por cable USB), FPS, velocidad visual y latencia</span>
+            </span>
+            <span class="btn-chevron">›</span>
+          </button>
+
+          <button type="button" class="menu-big-btn danger" data-action="quit-app" data-nav-idx="3">
+            <span class="btn-accent-bar"></span>
+            <span class="btn-icon">✕</span>
+            <span class="btn-content">
+              <span class="btn-label">SALIR</span>
+              <span class="btn-desc">Cerrar RhythmHands</span>
+            </span>
+            <span class="btn-chevron">›</span>
+          </button>
+        </nav>
+      </div>
+    </section>
+
+    <!-- 3. SELECCIÓN DE CANCIÓN -->
+    <section id="screen-songs" class="screen" aria-label="Selección de canción" hidden>
+      <div class="screen-inner songs-layout">
+        <div class="screen-header">
+          <button type="button" class="back-btn" data-action="back-to-main">
+            <span>←</span> MENÚ
+          </button>
+          <div class="header-titles">
+            <h2 class="screen-title">SELECCIÓN DE CANCIÓN</h2>
+            <p class="screen-subtitle">Elige tu pista y prepárate para el concierto</p>
+          </div>
+          <div class="header-spacer"></div>
+        </div>
+
+        <div class="songs-workspace">
+          <!-- Song Carousel / List Column -->
+          <div class="songs-list-panel glass-panel">
+            <div class="panel-header-row">
+              <span class="panel-tag">REPERTORIO</span>
+              <div class="carousel-arrows">
+                <button type="button" id="song-prev-btn" class="icon-btn" aria-label="Canción anterior" title="Canción anterior">◀</button>
+                <span id="song-counter" class="song-counter">1 / 1</span>
+                <button type="button" id="song-next-btn" class="icon-btn" aria-label="Siguiente canción" title="Siguiente canción">▶</button>
+              </div>
+            </div>
+            <div id="song-list" class="song-cards-container" role="listbox" aria-label="Lista de canciones"></div>
+            <div id="song-error-box" class="error-banner" hidden></div>
+          </div>
+
+          <!-- Selected Song Spotlight & Difficulty Column -->
+          <div class="song-detail-panel glass-panel">
+            <div class="spotlight-card">
+              <div class="cover-frame" id="detail-cover-frame">
+                <img id="detail-cover-img" class="detail-cover-img" alt="Portada de la canción" hidden>
+                <div id="detail-cover-fallback" class="detail-cover-fallback">
+                  <div class="fallback-vinyl"></div>
+                  <span id="detail-cover-title" class="fallback-title">RHYTHM</span>
+                </div>
+                <div class="bpm-pill"><span id="detail-bpm">162</span> BPM</div>
+              </div>
+
+              <div class="spotlight-meta">
+                <h3 id="detail-title" class="detail-song-title">Cargando…</h3>
+                <p id="detail-artist" class="detail-song-artist">—</p>
+              </div>
+            </div>
+
+            <!-- Mode Selector -->
+            <div class="mode-section">
+              <div class="section-label">MODO DE JUEGO</div>
+              <div id="mode-picker" class="mode-picker" role="radiogroup" aria-label="Modo de juego">
+                <button type="button" class="mode-btn is-active" data-mode="melody" role="radio" aria-checked="true">
+                  <span class="mode-name">☝️ MELODÍA 2 DEDOS</span>
+                  <span class="mode-desc">Sube y baja tus 2 dedos índices</span>
+                </button>
+                <button type="button" class="mode-btn" data-mode="classic" role="radio" aria-checked="false">
+                  <span class="mode-name">✊ CLÁSICO 4 CARRILES</span>
+                  <span class="mode-desc">Golpes de puño, palma y paz</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Difficulty Selector -->
+            <div class="diff-section">
+              <div class="section-label">DIFICULTAD</div>
+              <div id="diff-picker" class="diff-picker" role="radiogroup" aria-label="Dificultad"></div>
+            </div>
+
+            <!-- Best Record Box -->
+            <div class="record-box">
+              <div class="record-rank-badge" id="best-rank-badge">—</div>
+              <div class="record-stats">
+                <div class="record-label">MEJOR RÉCORD PERSONAL</div>
+                <div class="record-score" id="best-score-val">SIN RÉCORD</div>
+                <div class="record-acc" id="best-acc-val">Precisión: —</div>
+              </div>
+            </div>
+
+            <!-- Big Play Button -->
+            <button type="button" id="btn-launch-song" class="launch-btn">
+              <span class="launch-spark"></span>
+              <span class="launch-text">¡A TOCAR!</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. CÓMO JUGAR -->
+    <section id="screen-howto" class="screen" aria-label="Cómo jugar" hidden>
+      <div class="screen-inner howto-layout">
+        <div class="screen-header">
+          <button type="button" class="back-btn" data-action="back-to-main">
+            <span>←</span> MENÚ
+          </button>
+          <div class="header-titles">
+            <h2 class="screen-title">CÓMO JUGAR</h2>
+            <p class="screen-subtitle">Modo principal: dirige la melodía subiendo y bajando la punta de tus 2 dedos índices</p>
+          </div>
+          <div class="header-spacer"></div>
+        </div>
+
+        <!-- Twin-Wing Melody Visual Banner -->
+        <div class="lanes-explainer glass-panel">
+          <div class="melody-wings-diagram">
+            <div class="wing-col wing-left">
+              <span class="wing-tag">ALA IZQUIERDA (CIAN)</span>
+              <span class="wing-desc">Dedo índice izquierdo · fluye hacia el centro →</span>
+            </div>
+            <div class="wing-center">
+              <span class="wing-tag">⚡ LÍNEA CENTRAL ⚡</span>
+              <span class="wing-desc">Arriba = Agudo · Centro = Medio · Abajo = Grave</span>
+            </div>
+            <div class="wing-col wing-right">
+              <span class="wing-tag">ALA DERECHA (ROSA)</span>
+              <span class="wing-desc">← Dedo índice derecho · fluye hacia el centro</span>
+            </div>
+          </div>
+          <p class="lanes-caption">
+            Apunta ambos dedos índices frente a la cámara: <strong>no hace falta golpear</strong>, solo mueve cada punta arriba y abajo siguiendo la altura de las notas.
+          </p>
+        </div>
+
+        <!-- Gameplay Cards Grid -->
+        <div class="howto-cards-grid">
+          <article class="howto-card glass-panel card-open">
+            <div class="card-badge">INDEPENDIENTES</div>
+            <div class="card-emoji-stage">☝️ &nbsp; ⚡ &nbsp; ☝️</div>
+            <h3 class="card-title">2 DEDOS INDEPENDIENTES</h3>
+            <p class="card-text">
+              Cada dedo controla su propia ala: mientras tu <strong>dedo izquierdo</strong> sostiene una nota alta o grave, tu <strong>dedo derecho</strong> puede subir y bajar haciendo otra melodía.
+            </p>
+          </article>
+
+          <article class="howto-card glass-panel card-peace">
+            <div class="card-badge">ALTURA + RITMO</div>
+            <div class="card-emoji-stage">💎 → ►</div>
+            <h3 class="card-title">ORBES DE MELODÍA</h3>
+            <p class="card-text">
+              Coloca la punta de tu dedo a la <strong>misma altura</strong> del orbe cuando cruce tu riel central: notas altas arriba, notas medias al centro, notas graves abajo.
+            </p>
+          </article>
+
+          <article class="howto-card glass-panel card-fist">
+            <div class="card-badge">SIGUE LA OLA</div>
+            <div class="card-emoji-stage">〰️ ✨ 〰️</div>
+            <h3 class="card-title">CINTAS MELÓDICAS</h3>
+            <p class="card-text">
+              Mantén la altura en las barras rectas y <strong>desliza el dedo subiendo o bajando</strong> por las cintas curvas para encadenar combos y chispas doradas.
+            </p>
+          </article>
+        </div>
+
+        <!-- Keyboard Fallback Bar -->
+        <div class="keyboard-fallback-panel glass-panel">
+          <div class="kb-title">⌨️ CONTROLES DE TECLADO (ALTERNATIVO SIN CÁMARA) · TAMBIÉN INCLUYE MODO CLÁSICO</div>
+          <div class="kb-grid">
+            <div class="kb-group">
+              <span class="kb-gesture">Dedo Izquierdo (Subir / Bajar)</span>
+              <div class="kb-keys"><kbd>W</kbd><kbd>S</kbd><kbd>1</kbd>–<kbd>5</kbd></div>
+            </div>
+            <div class="kb-group">
+              <span class="kb-gesture">Dedo Derecho (Subir / Bajar)</span>
+              <div class="kb-keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>6</kbd>–<kbd>0</kbd></div>
+            </div>
+            <div class="kb-group">
+              <span class="kb-gesture">Modo Clásico (4 carriles)</span>
+              <div class="kb-keys"><kbd>1-4</kbd><kbd>Q-R</kbd><kbd>A-F</kbd></div>
+            </div>
+            <div class="kb-group">
+              <span class="kb-gesture">Salir de la canción</span>
+              <div class="kb-keys"><kbd>Esc</kbd></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. AJUSTES -->
+    <section id="screen-settings" class="screen" aria-label="Ajustes" hidden>
+      <div class="screen-inner settings-layout">
+        <div class="screen-header">
+          <button type="button" class="back-btn" data-action="back-to-main">
+            <span>←</span> MENÚ
+          </button>
+          <div class="header-titles">
+            <h2 class="screen-title">AJUSTES</h2>
+            <p class="screen-subtitle">Configura tu cámara (PC o celular USB a 60+ FPS) y calibra el juego</p>
+          </div>
+          <div class="header-spacer"></div>
+        </div>
+
+        <div class="settings-workspace">
+          <!-- Camera Panel -->
+          <div class="settings-panel glass-panel settings-cam-panel">
+            <div class="panel-header-row">
+              <span class="panel-tag">CÁMARA Y FPS</span>
+              <span id="cam-live-badge" class="cam-live-badge">INICIANDO…</span>
+            </div>
+
+            <!-- Camera Source Type Toggle -->
+            <div class="cam-field">
+              <span class="cam-label">Tipo de cámara</span>
+              <div id="cam-source-group" class="cam-source-group" role="radiogroup" aria-label="Tipo de cámara">
+                <button type="button" class="cam-source-btn is-active" data-cam-source="webcam" role="radio" aria-checked="true">
+                  <span class="cam-source-ico">💻</span>
+                  <span class="cam-source-txt">
+                    <strong>Webcam / USB</strong>
+                    <small>Cámara del equipo o UVC</small>
+                  </span>
+                </button>
+                <button type="button" class="cam-source-btn" data-cam-source="phone" role="radio" aria-checked="false">
+                  <span class="cam-source-ico">📱</span>
+                  <span class="cam-source-txt">
+                    <strong>Celular por cable</strong>
+                    <small>USB directo 60–120+ FPS</small>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Camera Preview -->
+            <div class="cam-preview-box">
+              <video id="settings-cam-preview" class="cam-preview-video is-mirrored" playsinline muted></video>
+              <div id="settings-cam-placeholder" class="cam-preview-placeholder">
+                <span>Cargando vista previa…</span>
+              </div>
+              <div class="cam-preview-hud">
+                <span id="cam-preview-device">—</span>
+                <span id="cam-preview-metrics">—</span>
+              </div>
+            </div>
+
+            <!-- Webcam Device Options -->
+            <div id="cam-opts-webcam" class="cam-subpanel">
+              <div class="cam-field">
+                <label for="set-webcam-device" class="cam-label">Dispositivo de cámara</label>
+                <div class="cam-inline-row">
+                  <select id="set-webcam-device" class="neon-select">
+                    <option value="">Automática (predeterminada)</option>
+                  </select>
+                  <button type="button" id="btn-refresh-webcams" class="icon-btn" title="Actualizar cámaras" aria-label="Actualizar cámaras">↻</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Phone USB Options -->
+            <div id="cam-opts-phone" class="cam-subpanel" hidden>
+              <div id="phone-status-box" class="phone-status-box state-loading">
+                <span id="phone-status-text" class="phone-status-text">Buscando celular conectado por cable USB…</span>
+                <button type="button" id="btn-probe-phone" class="mini-action-btn">↻ Detectar / Reconectar</button>
+              </div>
+
+              <div class="cam-grid-2">
+                <div class="cam-field">
+                  <label for="set-phone-camera" class="cam-label">Lente del celular</label>
+                  <select id="set-phone-camera" class="neon-select">
+                    <option value="facing:front">Frontal (Selfie)</option>
+                    <option value="facing:back">Trasera (Principal)</option>
+                  </select>
+                </div>
+                <div class="cam-field">
+                  <label for="set-phone-rotation" class="cam-label">Rotación</label>
+                  <select id="set-phone-rotation" class="neon-select">
+                    <option value="0">0° (Horizontal)</option>
+                    <option value="90">90°</option>
+                    <option value="180">180°</option>
+                    <option value="270">270°</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="cam-field">
+                <span class="cam-label">Linterna (solo cámara trasera)</span>
+                <label class="neon-toggle" for="set-phone-torch">
+                  <input id="set-phone-torch" type="checkbox" checked>
+                  <span class="neon-toggle-track"></span>
+                  <span id="set-phone-torch-label" class="neon-toggle-text">Encender al usar cámara trasera 🔦</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Shared FPS & Mirror Row -->
+            <div class="cam-grid-2">
+              <div class="cam-field">
+                <label for="set-cam-fps" class="cam-label">FPS objetivo</label>
+                <select id="set-cam-fps" class="neon-select">
+                  <option value="max">Máximo (60+ FPS)</option>
+                  <option value="240">240 FPS (Ultra alta vel.)</option>
+                  <option value="120">120 FPS (Alta velocidad)</option>
+                  <option value="60">60 FPS</option>
+                  <option value="30">30 FPS</option>
+                </select>
+              </div>
+              <div class="cam-field">
+                <span class="cam-label">Vista espejo</span>
+                <label class="neon-toggle" for="set-cam-mirror">
+                  <input id="set-cam-mirror" type="checkbox" checked>
+                  <span class="neon-toggle-track"></span>
+                  <span id="set-cam-mirror-label" class="neon-toggle-text">Activado</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Gameplay Calibration Panel -->
+          <div class="settings-panel glass-panel settings-game-panel">
+            <div class="panel-header-row">
+              <span class="panel-tag">JUGABILIDAD Y CALIBRACIÓN</span>
+            </div>
+
+            <div class="settings-sliders">
+              <!-- Speed -->
+              <div class="setting-row">
+                <div class="setting-info">
+                  <label for="set-speed" class="setting-name">Velocidad visual</label>
+                  <p class="setting-help">Solo cambia lo rápido que se ven las notas, no el ritmo</p>
+                </div>
+                <div class="setting-control">
+                  <input id="set-speed" type="range" min="0.5" max="3" step="0.1" value="1">
+                  <output id="set-speed-out" for="set-speed" class="setting-output">1.0×</output>
+                </div>
+              </div>
+
+              <!-- Latency -->
+              <div class="setting-row">
+                <div class="setting-info">
+                  <label for="set-latency" class="setting-name">Latencia</label>
+                  <p class="setting-help">Súbela si tus golpes salen tarde</p>
+                </div>
+                <div class="setting-control">
+                  <input id="set-latency" type="range" min="0" max="250" step="5" value="60">
+                  <output id="set-latency-out" for="set-latency" class="setting-output">60 ms</output>
+                </div>
+              </div>
+
+              <!-- Vertical Reach / Strike Sensitivity -->
+              <div class="setting-row">
+                <div class="setting-info">
+                  <label for="set-sens" class="setting-name">Rango vertical / Fuerza</label>
+                  <p class="setting-help">Más bajo = basta mover poco los dedos para llegar de abajo a arriba</p>
+                </div>
+                <div class="setting-control">
+                  <input id="set-sens" type="range" min="0.6" max="3" step="0.1" value="1.2">
+                  <output id="set-sens-out" for="set-sens" class="setting-output">1.2</output>
+                </div>
+              </div>
+            </div>
+
+            <p class="settings-tip">
+              💡 <strong>Consejo:</strong> Usar el celular por cable a 60–120 FPS reduce el desenfoque de movimiento y mejora la precisión de los golpes rápidos. Requiere <em>Depuración USB</em> activada en el celular (Android 12+).
+            </p>
+
+            <div class="settings-actions">
+              <button type="button" id="btn-reset-settings" class="secondary-btn">
+                RESTAURAR VALORES
+              </button>
+              <button type="button" class="primary-btn" data-action="back-to-main">
+                LISTO
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. RESULTADOS -->
+    <section id="screen-results" class="screen" aria-label="Resultados" hidden>
+      <div class="screen-inner results-layout">
+        <div class="results-banner-row">
+          <div id="res-failed-banner" class="status-banner banner-failed" hidden>
+            ¡TE QUEDASTE SIN VIDA!
+          </div>
+          <div id="res-record-banner" class="status-banner banner-record" hidden>
+            ★ ¡NUEVO RÉCORD! ★
+          </div>
+        </div>
+
+        <div class="results-main-card glass-panel">
+          <!-- Rank Column -->
+          <div class="results-rank-col">
+            <div class="rank-caption">RANGO FINAL</div>
+            <div id="res-rank-letter" class="res-rank-letter" data-rank="S">S</div>
+            <div id="res-song-meta" class="res-song-meta">Beethoven Virus · Medio</div>
+          </div>
+
+          <!-- Metrics & Breakdown Column -->
+          <div class="results-stats-col">
+            <div class="primary-metrics">
+              <div class="metric-box">
+                <span class="metric-label">PUNTUACIÓN</span>
+                <span id="res-score" class="metric-value score-num">0</span>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">COMBO MÁXIMO</span>
+                <span id="res-combo" class="metric-value">0×</span>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">PRECISIÓN</span>
+                <span id="res-accuracy" class="metric-value">0.0%</span>
+              </div>
+            </div>
+
+            <div class="judgement-grid">
+              <div class="judge-pill judge-perfect">
+                <span class="judge-name">PERFECTO</span>
+                <span id="res-cnt-perfect" class="judge-count">0</span>
+              </div>
+              <div class="judge-pill judge-great">
+                <span class="judge-name">GENIAL</span>
+                <span id="res-cnt-great" class="judge-count">0</span>
+              </div>
+              <div class="judge-pill judge-good">
+                <span class="judge-name">BIEN</span>
+                <span id="res-cnt-good" class="judge-count">0</span>
+              </div>
+              <div class="judge-pill judge-miss">
+                <span class="judge-name">FALLO</span>
+                <span id="res-cnt-miss" class="judge-count">0</span>
+              </div>
+            </div>
+
+            <div class="results-buttons">
+              <button type="button" id="btn-retry-song" class="launch-btn">
+                <span class="launch-text">↻ REINTENTAR</span>
+              </button>
+              <button type="button" id="btn-back-songs" class="secondary-btn">
+                ELEGIR CANCIÓN
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- "¡PREPÁRATE!" Loading Overlay -->
+    <div id="prepare-overlay" class="prepare-overlay" hidden aria-live="assertive">
+      <div class="prepare-box">
+        <div class="prepare-ring"></div>
+        <h2 class="prepare-title">¡PREPÁRATE!</h2>
+        <p id="prepare-subtitle" class="prepare-subtitle">Afinando el escenario y cargando pista…</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Engine Fullscreen Canvas (above menus when active) -->
+  <canvas id="game" hidden></canvas>
+
+  <script type="module" src="js/menu.js"></script>
+</body>
+</html>

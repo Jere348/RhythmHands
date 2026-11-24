@@ -1,0 +1,78 @@
+{
+  "name": "rhythmhands",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "postinstall": "node tools/fetch-model.mjs",
+    "dist": "electron-builder --linux AppImage --win portable",
+    "dist:linux": "electron-builder --linux AppImage"
+  },
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "electron-builder": "^26.0.0"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.2.3"
+  },
+  "version": "1.0.0",
+  "description": "Juego de ritmo con seguimiento de manos",
+  "build": {
+    "appId": "com.rhythmhands.game",
+    "productName": "RhythmHands",
+    "directories": {
+      "output": "dist"
+    },
+    "asar": true,
+    "asarUnpack": [
+      "assets/tools/*"
+    ],
+    "files": [
+      "index.html",
+      "css/**",
+      "js/**",
+      "assets/**",
+      "electron/**",
+      "node_modules/@mediapipe/tasks-vision/**",
+      "!songs/**",
+      "!tools/**",
+      "!README*",
+      "!dist/**",
+      "!.claude/**"
+    ],
+    "extraResources": [
+      {
+        "from": "songs",
+        "to": "songs",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Game",
+      "icon": "build/icon.png"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false,
+      "icon": "build/icon.png"
+    }
+  }
+}

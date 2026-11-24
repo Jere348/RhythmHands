@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 160">
+  <defs>
+    <linearGradient id="missPlate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2b1d20"/>
+      <stop offset="50%" stop-color="#1c1214"/>
+      <stop offset="100%" stop-color="#11090b"/>
+    </linearGradient>
+    <linearGradient id="missRim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8c696e"/>
+      <stop offset="45%" stop-color="#b54852"/>
+      <stop offset="100%" stop-color="#573d41"/>
+    </linearGradient>
+    <linearGradient id="missText" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c2a7ab"/>
+      <stop offset="35%" stop-color="#a8545c"/>
+      <stop offset="55%" stop-color="#592228"/>
+      <stop offset="85%" stop-color="#87464d"/>
+      <stop offset="100%" stop-color="#614b4e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Broken / Cracked Banner Backing Plate (split with jagged gap) -->
+  <polygon points="68,30 248,26 238,76 254,94 242,134 54,136" fill="url(#missPlate)" stroke="url(#missRim)" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="262,24 456,32 444,132 256,136 268,94 252,76" fill="url(#missPlate)" stroke="url(#missRim)" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- Flying Broken Shards -->
+  <polygon points="48,46 60,38 56,56" fill="#9e4650" stroke="#1f0a0d" stroke-width="2"/>
+  <polygon points="466,108 482,116 462,126" fill="#7a575b" stroke="#1f0a0d" stroke-width="2"/>
+  <polygon points="254,8 264,18 248,20" fill="#a8545c" stroke="#1f0a0d" stroke-width="2"/>
+
+  <!-- Left Half of Broken Word ("MI") tilted slightly down-left -->
+  <g transform="translate(-3, 2) rotate(-3 180 80)">
+    <text x="192" y="114" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="96" letter-spacing="6"
+          stroke="#170709" stroke-width="18" stroke-linejoin="round" fill="#170709">MI</text>
+    <text x="192" y="110" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="96" letter-spacing="6"
+          stroke="#3b151a" stroke-width="8" stroke-linejoin="round" fill="url(#missText)">MI</text>
+  </g>
+
+  <!-- Right Half of Broken Word ("SS") tilted slightly down-right -->
+  <g transform="translate(5, 4) rotate(3.5 330 80)">
+    <text x="328" y="114" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="96" letter-spacing="6"
+          stroke="#170709" stroke-width="18" stroke-linejoin="round" fill="#170709">SS</text>
+    <text x="328" y="110" text-anchor="middle" font-family="Impact, 'Arial Black', 'Liberation Sans', sans-serif" font-weight="900" font-size="96" letter-spacing="6"
+          stroke="#3b151a" stroke-width="8" stroke-linejoin="round" fill="url(#missText)">SS</text>
+  </g>
+
+  <!-- Jagged Surface Cracks Across Letters -->
+  <path d="M 142 42 L 156 68 L 144 82 L 164 112" fill="none" stroke="#170709" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 144 42 L 158 68 L 146 82 L 166 112" fill="none" stroke="#cf8a91" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M 358 46 L 344 74 L 360 88 L 346 118" fill="none" stroke="#170709" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 360 46 L 346 74 L 362 88 L 348 118" fill="none" stroke="#cf8a91" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

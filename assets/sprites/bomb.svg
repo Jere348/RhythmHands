@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="dangerAura" cx="50%" cy="56%" r="50%">
+      <stop offset="0%" stop-color="#ff1e00" stop-opacity="0.7"/>
+      <stop offset="65%" stop-color="#ff1e00" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#ff0000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bombBody" cx="35%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#606575"/>
+      <stop offset="28%" stop-color="#2c303a"/>
+      <stop offset="70%" stop-color="#12141a"/>
+      <stop offset="100%" stop-color="#050608"/>
+    </radialGradient>
+    <linearGradient id="metalCap" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4e5463"/>
+      <stop offset="35%" stop-color="#b4bccf"/>
+      <stop offset="65%" stop-color="#5d6475"/>
+      <stop offset="100%" stop-color="#252830"/>
+    </linearGradient>
+    <radialGradient id="sparkCore" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="40%" stop-color="#fff04d"/>
+      <stop offset="75%" stop-color="#ff6a00"/>
+      <stop offset="100%" stop-color="#ff1100" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="sparkGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  <!-- Subtle red danger glow behind bomb -->
+  <circle cx="122" cy="146" r="122" fill="url(#dangerAura)"/>
+  <circle cx="122" cy="146" r="103" fill="none" stroke="#ff2a1a" stroke-width="3.5" opacity="0.65"/>
+
+  <!-- Curved Rope Fuse -->
+  <path d="M 140 58 C 148 26, 184 16, 204 42" fill="none" stroke="#3b2614" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 140 58 C 148 26, 184 16, 204 42" fill="none" stroke="#c89d66" stroke-width="9" stroke-linecap="round" stroke-dasharray="7 6"/>
+
+  <!-- Metal Cap (tilted slightly on top-right of sphere) -->
+  <g transform="translate(136, 56) rotate(14)">
+    <rect x="-26" y="-12" width="52" height="24" rx="5" fill="url(#metalCap)" stroke="#0d0f14" stroke-width="4"/>
+    <ellipse cx="0" cy="-12" rx="26" ry="7" fill="#8b93a6" stroke="#0d0f14" stroke-width="3.5"/>
+  </g>
+
+  <!-- Classic Round Black Cartoon Bomb Sphere (radius ~98, centered slightly low at 122, 146) -->
+  <circle cx="122" cy="146" r="96" fill="url(#bombBody)" stroke="#08090c" stroke-width="5"/>
+
+  <!-- Red danger rim reflection on bottom right -->
+  <path d="M 78 222 A 86 86 0 0 0 204 166 A 82 84 0 0 1 78 222 Z" fill="#ff2a14" opacity="0.48"/>
+
+  <!-- Glossy Highlight on top-left -->
+  <ellipse cx="82" cy="102" rx="34" ry="18" transform="rotate(-38 82 102)" fill="#ffffff" opacity="0.55"/>
+  <circle cx="60" cy="134" r="7" fill="#ffffff" opacity="0.45"/>
+
+  <!-- Subtle hazard warning skull/exclamation emblem on bomb belly -->
+  <g opacity="0.85">
+    <path d="M 116 120 L 128 120 L 125 162 L 119 162 Z" fill="#ff3b24"/>
+    <circle cx="122" cy="176" r="6" fill="#ff3b24"/>
+  </g>
+
+  <!-- Bright Yellow-Orange Spark at Fuse Tip (204, 42) -->
+  <g transform="translate(204, 42)" filter="url(#sparkGlow)">
+    <circle cx="0" cy="0" r="34" fill="url(#sparkCore)"/>
+    <!-- Outer orange star rays -->
+    <polygon points="0,-36 7,-11 32,-18 13,-2 35,12 10,10 16,34 0,14 -16,34 -10,10 -35,12 -13,-2 -32,-18 -7,-11"
+             fill="#ff7b00" stroke="#ff2200" stroke-width="1.5"/>
+    <!-- Inner bright yellow-white star -->
+    <polygon points="0,-24 5,-6 23,-8 7,2 18,18 2,8 -8,22 -5,5 -22,4 -6,-4"
+             fill="#fff778"/>
+    <circle cx="0" cy="0" r="7" fill="#ffffff"/>
+    <!-- Flying spark particles -->
+    <circle cx="-28" cy="-24" r="3.5" fill="#ffe600"/>
+    <circle cx="28" cy="-26" r="3" fill="#ff9100"/>
+    <circle cx="32" cy="24" r="3.5" fill="#ffe600"/>
+    <circle cx="-24" cy="28" r="2.5" fill="#ff5500"/>
+  </g>
+</svg>
