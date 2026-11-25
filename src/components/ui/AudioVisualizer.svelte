@@ -1,23 +1,23 @@
 <script>
-  import { onMount } from 'svelte';
-  import { studioAudio } from '../../engine/audio.js';
-  import { vizManager } from '../../engine/visualizer.js';
+  import { onMount } from "svelte";
+  import { studioAudio } from "../../engine/audio.js";
+  import { vizManager } from "../../engine/visualizer.js";
 
   let {
-    variant = 'horizon', // 'horizon' | 'preview'
-    screen = 'title',
+    variant = "horizon",
+    screen = "title",
     active = true,
     id = undefined,
-    class: className = '',
+    class: className = "",
   } = $props();
 
   let containerEl = $state(null);
 
   onMount(() => {
-    if (variant === 'horizon') {
+    if (variant === "horizon") {
       vizManager.ensureBg(containerEl, studioAudio);
       vizManager.setScreen(screen, { studioAudio });
-    } else if (variant === 'preview') {
+    } else if (variant === "preview") {
       requestAnimationFrame(() => {
         if (!containerEl) return;
         const pv = vizManager.ensurePreview(containerEl, studioAudio);
@@ -26,7 +26,11 @@
     }
 
     return () => {
-      if (variant === 'preview' && vizManager.previewViz && !vizManager.previewViz.isDestroyed) {
+      if (
+        variant === "preview" &&
+        vizManager.previewViz &&
+        !vizManager.previewViz.isDestroyed
+      ) {
         vizManager.previewViz.destroy();
         vizManager.previewViz = null;
         vizManager.previewRo?.disconnect();
@@ -40,18 +44,22 @@
     const isActive = active;
     if (!containerEl) return;
 
-    if (variant === 'horizon') {
+    if (variant === "horizon") {
       vizManager.ensureBg(containerEl, studioAudio);
       vizManager.setScreen(scr, { studioAudio });
       vizManager.setGameRunning(!isActive);
-    } else if (variant === 'preview') {
+    } else if (variant === "preview") {
       if (isActive) {
         requestAnimationFrame(() => {
           if (!containerEl) return;
           const pv = vizManager.ensurePreview(containerEl, studioAudio);
           if (pv && !pv.isOn) pv.start();
         });
-      } else if (vizManager.previewViz && !vizManager.previewViz.isDestroyed && vizManager.previewViz.isOn) {
+      } else if (
+        vizManager.previewViz &&
+        !vizManager.previewViz.isDestroyed &&
+        vizManager.previewViz.isOn
+      ) {
         vizManager.previewViz.stop();
       }
     }
@@ -84,25 +92,37 @@
     z-index: 2;
     pointer-events: none;
     transition: opacity var(--dur-screen) ease;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 5%,
+      #000 95%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 5%,
+      #000 95%,
+      transparent 100%
+    );
   }
 
-  .variant-horizon[data-screen='title'] {
+  .variant-horizon[data-screen="title"] {
     height: var(--viz-height-title);
     opacity: var(--viz-opacity-title);
   }
-  .variant-horizon[data-screen='main'] {
+  .variant-horizon[data-screen="main"] {
     height: var(--viz-height-main);
-    opacity: var(--viz-opacity-main);
+    opacity: 0;
   }
-  .variant-horizon[data-screen='songs'] {
+  .variant-horizon[data-screen="songs"] {
     height: var(--viz-height-songs);
     opacity: var(--viz-opacity-songs);
   }
-  .variant-horizon[data-screen='howto'],
-  .variant-horizon[data-screen='settings'],
-  .variant-horizon[data-screen='results'] {
+  .variant-horizon[data-screen="howto"],
+  .variant-horizon[data-screen="settings"],
+  .variant-horizon[data-screen="results"] {
     height: var(--viz-height-sub);
     opacity: var(--viz-opacity-sub);
   }

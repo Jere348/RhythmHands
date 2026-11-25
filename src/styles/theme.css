@@ -22,6 +22,7 @@
   --line-faint: rgba(255, 255, 255, 0.06);
   --line-bright: rgba(255, 255, 255, 0.24);
 
+  --white: #fff;
   --cyan: #24e0ff;
   --cyan-soft: rgba(36, 224, 255, 0.18);
   --cyan-border: rgba(36, 224, 255, 0.5);
@@ -123,33 +124,60 @@
   --dur-backdrop: 0.65s;
 
   /* ---- 8. Logarithmic Audio Visualizer (audioMotion-analyzer, read live by src/engine/visualizer.js) ---- */
-  --viz-freq-scale: log;           /* log | bark | mel | linear */
-  --viz-fft-size: 8192;            /* 1024 | 2048 | 4096 | 8192 | 16384 */
-  --viz-mode: 5;                   /* 1..8 ANSI octave bands (5 = 1/4 octave), 10 = line/area */
-  --viz-ansi-bands: 1;             /* 1 = true ANSI octave bands, 0 = proportional */
-  --viz-min-freq: 30;              /* Hz lower bound */
-  --viz-max-freq: 16000;           /* Hz upper bound */
-  --viz-min-db: -88;               /* sensitivity floor */
-  --viz-max-db: -22;               /* ceiling (lower = taller amplified bars) */
-  --viz-smoothing: 0.72;           /* 0..0.95 temporal smoothing */
-  --viz-weighting: B;              /* "" | A | B | C | D | 468 */
-  --viz-linear-amplitude: 1;       /* 1 = perceptual linear height scaling */
-  --viz-boost: 2.55;               /* general amplification multiplier */
-  --viz-boost-title: 3.15;         /* extra amplification on Start/Portada screen */
-  --viz-audio-gain: 1.75;          /* isolated WebAudio pre-amp feeding visualizers only */
-  --viz-bar-space: 0.3;            /* gap ratio between bars (0..0.9) */
-  --viz-round-bars: 1;             /* 1 = rounded bar caps */
-  --viz-led-bars: 0;               /* 1 = segmented LED bars on background horizon */
-  --viz-lumi-bars: 0;              /* 1 = luminance bars */
-  --viz-show-peaks: 1;             /* 1 = falling peak hold caps */
-  --viz-fade-peaks: 1;             /* 1 = smooth peak fade */
-  --viz-reflex-ratio: 0.24;        /* floor reflection height ratio (0..0.9) */
-  --viz-reflex-alpha: 0.28;        /* floor reflection opacity */
-  --viz-fill-alpha: 0.9;           /* bar fill opacity */
-  --viz-color-low: #24e0ff;        /* low-frequency accent */
-  --viz-color-mid: #f5c84c;        /* mid-frequency accent */
-  --viz-color-high: #ff2e55;       /* high-frequency accent */
-  --viz-gradient-dir: h;           /* h = horizontal across frequency | v = vertical by level */
+  --viz-freq-scale: log;
+  /* log | bark | mel | linear */
+  --viz-fft-size: 8192;
+  /* 1024 | 2048 | 4096 | 8192 | 16384 */
+  --viz-mode: 5;
+  /* 1..8 ANSI octave bands (5 = 1/4 octave), 10 = line/area */
+  --viz-ansi-bands: 1;
+  /* 1 = true ANSI octave bands, 0 = proportional */
+  --viz-min-freq: 30;
+  /* Hz lower bound */
+  --viz-max-freq: 16000;
+  /* Hz upper bound */
+  --viz-min-db: -88;
+  /* sensitivity floor */
+  --viz-max-db: -22;
+  /* ceiling (lower = taller amplified bars) */
+  --viz-smoothing: 0.72;
+  /* 0..0.95 temporal smoothing */
+  --viz-weighting: B;
+  /* "" | A | B | C | D | 468 */
+  --viz-linear-amplitude: 1;
+  /* 1 = perceptual linear height scaling */
+  --viz-boost: 2.55;
+  /* general amplification multiplier */
+  --viz-boost-title: 3.15;
+  /* extra amplification on Start/Portada screen */
+  --viz-audio-gain: 1.75;
+  /* isolated WebAudio pre-amp feeding visualizers only */
+  --viz-bar-space: 0.3;
+  /* gap ratio between bars (0..0.9) */
+  --viz-round-bars: 1;
+  /* 1 = rounded bar caps */
+  --viz-led-bars: 0;
+  /* 1 = segmented LED bars on background horizon */
+  --viz-lumi-bars: 0;
+  /* 1 = luminance bars */
+  --viz-show-peaks: 1;
+  /* 1 = falling peak hold caps */
+  --viz-fade-peaks: 1;
+  /* 1 = smooth peak fade */
+  --viz-reflex-ratio: 0.24;
+  /* floor reflection height ratio (0..0.9) */
+  --viz-reflex-alpha: 0.28;
+  /* floor reflection opacity */
+  --viz-fill-alpha: 0.9;
+  /* bar fill opacity */
+  --viz-color-low: #24e0ff;
+  /* low-frequency accent */
+  --viz-color-mid: #f5c84c;
+  /* mid-frequency accent */
+  --viz-color-high: #ff2e55;
+  /* high-frequency accent */
+  --viz-gradient-dir: h;
+  /* h = horizontal across frequency | v = vertical by level */
 
   /* Per-screen horizon visualizer sizing & opacity */
   --viz-width: 96vw;
@@ -166,7 +194,8 @@
   /* Song Select Track Hero preview visualizer */
   --viz-preview-max-w: 360px;
   --viz-preview-height: 70px;
-  --viz-preview-mode: 4;           /* 1/3 octave crisp LED bands */
+  --viz-preview-mode: 4;
+  /* 1/3 octave crisp LED bands */
   --viz-preview-led-bars: 1;
   --viz-preview-round-bars: 1;
   --viz-preview-bar-space: 0.26;
@@ -179,12 +208,40 @@
   --viz-game-boost: 2.75;
   --viz-game-alpha: 0.44;
   --viz-game-height-frac: 0.17;
+
+  /* Main menu radial blocky visualizer + rotating wheel */
+  --viz-radial-mode: 4;
+  --viz-radial-boost: 2.9;
+  --viz-radial-gain: 2.5;
+  --viz-radial-color: #24e0ff;
+  --viz-radial-disc: rgba(36, 224, 255, 0.1);
+  --viz-radial-inner: 190px;
+  --viz-radial-bar: 340px;
+  --viz-radial-block: 14px;
+  --viz-radial-gap: 4px;
+  --viz-radial-alpha: 0.5;
+  --viz-radial-focus-gain: 1.7;
+  --viz-radial-idle-gain: 0.55;
+  --viz-radial-focus-spread: 16;
+  --main-item-radius: 214px;
+  --main-item-angle-top: 72;
+  --main-item-angle-step: 20;
+  --main-item-size: 1.7rem;
+  --main-hover-scale: 1.2;
 }
 
-*, *::before, *::after { box-sizing: border-box; }
-[hidden] { display: none !important; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
-html, body {
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
   margin: 0;
   padding: 0;
   width: 100%;
@@ -206,9 +263,18 @@ select:focus-visible,
   outline-offset: 3px;
 }
 
-::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 4px; }
+::-webkit-scrollbar {
+  width: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+}
 
 .screen {
   flex: 1;
@@ -222,11 +288,23 @@ select:focus-visible,
 }
 
 @keyframes screenIn {
-  from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes eqBar {
-  0%   { transform: scaleY(0.2); }
-  100% { transform: scaleY(1); }
+  0% {
+    transform: scaleY(0.2);
+  }
+
+  100% {
+    transform: scaleY(1);
+  }
 }

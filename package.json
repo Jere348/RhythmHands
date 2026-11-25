@@ -21,7 +21,8 @@
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",
-    "audiomotion-analyzer": "^4.5.4"
+    "audiomotion-analyzer": "^4.5.4",
+    "beat-beat-js": "^0.0.0"
   },
   "version": "1.1.0",
   "description": "Juego de ritmo con seguimiento de manos",

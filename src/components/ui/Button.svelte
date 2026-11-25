@@ -1,15 +1,15 @@
 <script>
-  import Icon from './Icon.svelte';
+  import Icon from "./Icon.svelte";
 
   let {
-    variant = 'primary',
-    icon = '',
+    variant = "primary",
+    icon = "",
     iconSize = 18,
     disabled = false,
     id = undefined,
     ariaLabel = undefined,
     title = undefined,
-    class: className = '',
+    class: className = "",
     onclick = undefined,
     children,
   } = $props();
@@ -55,7 +55,6 @@
     cursor: not-allowed;
   }
 
-  /* Start screen hero pill */
   .variant-start {
     gap: 12px;
     padding: 15px 46px;
@@ -73,7 +72,6 @@
     box-shadow: var(--btn-start-shadow);
   }
 
-  /* Primary Crimson Launch CTA */
   .variant-launch {
     padding: 13px 34px;
     border-radius: var(--radius-pill);
@@ -90,7 +88,6 @@
     box-shadow: var(--btn-launch-shadow-hover);
   }
 
-  /* Cyan accent pill button */
   .variant-primary {
     padding: 11px 24px;
     border-radius: var(--radius-pill);

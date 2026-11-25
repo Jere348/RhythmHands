@@ -1,21 +1,24 @@
 // Studio Audio Engine for RhythmHands:
-//   - Original procedural electronic-lounge Menu BGM ("Obsidian Pulse", 116 BPM, zero external assets)
+//   - Random BGM playlist from assets/audio/backgroundMusic/
 //   - Refined tactile UI sound effects (scroll tick, hover, select, confirm, back, fanfare)
 //   - Live Song Preview streamer with smooth crossfade + real-time AnalyserNode spectrum for Song Select
 
-const STORAGE_AUDIO = 'rh-audio';
+import BeatBeatJs from 'beat-beat-js';
 
-// Musical chord sequence (C minor 9 -> Ab major 7 -> F minor 9 -> G7sus4) in Hz
-const CHORDS = [
-  [130.81, 261.63, 311.13, 392.00, 466.16, 587.33], // Cm9
-  [103.83, 207.65, 261.63, 311.13, 392.00, 523.25], // Abmaj7
-  [87.31,  174.61, 261.63, 311.13, 415.30, 523.25], // Fm9
-  [98.00,  196.00, 261.63, 293.66, 392.00, 466.16], // G7sus4
+const STORAGE_AUDIO = 'rh-audio';
+const BGM_BASE_PATH = 'assets/audio/backgroundMusic';
+
+// Add/remove filenames here to match the audio files in assets/audio/backgroundMusic/
+const BGM_TRACKS = [
+  'batchbug-better-day.mp3',
+  'liqwyd-let-go.mp3',
+  'roa-music-skywish.mp3',
+  'tubebackr-get-away.mp3',
+  'vtemo-massive.mp3'
 ];
-const ARP_PATTERN = [1, 2, 3, 5, 4, 3, 2, 4, 1, 3, 5, 4, 2, 3, 4, 5];
 
 class StudioAudio {
-  constructor() {
+  constructor(bgmTracks = BGM_TRACKS, beatDetectorLib = null) {
     this.ctx = null;
     this.masterGain = null;
     this.bgmGain = null;
@@ -26,13 +29,17 @@ class StudioAudio {
     this.analyser = null;
 
     this.muted = this.loadMuted();
+
+    // BGM playlist state
+    this.bgmTracks = [];
+    this.currentBgmIndex = -1;
+    this.bgmSource = null;
+    this.bgmBufferCache = new Map();
     this.bgmRunning = false;
     this.bgmWanted = true;
-    this.bgmTimer = null;
-    this.stepIdx = 0;
-    this.nextStepTime = 0;
+    this.bgmPlaySeq = 0;
 
-    // Song preview WebAudio BufferSource (sample-accurate seeking to previewStart on app:// and http://)
+    // Song preview WebAudio BufferSource
     this.bufferCache = new Map();
     this.previewSource = null;
     this.previewSongId = null;
@@ -40,6 +47,61 @@ class StudioAudio {
     this.previewOffset = 0;
     this.previewStartedAt = 0;
     this.previewActive = false;
+
+    // Beat detection state
+    this.beatLib = beatDetectorLib;
+    this.beatListeners = new Set();
+    this.beatAnalyzerInstance = null;
+    this.spectrumBuffer = null;
+    this.beatAvg = 0;
+    this.beatLevel = 0;
+    this.beatPulse = 0;
+    this.beatCount = 0;
+    this.lastBeatTime = 0;
+    this.lastBeatUpdateTime = 0;
+
+    this.setBgmTracks(bgmTracks);
+  }
+
+  normalizeBgmUrl(entry) {
+    if (!entry) return null;
+    if (
+      entry.startsWith('./') ||
+      entry.startsWith('../') ||
+      entry.startsWith('/') ||
+      entry.startsWith('http://') ||
+      entry.startsWith('https://') ||
+      entry.startsWith('app://') ||
+      entry.startsWith('file://')
+    ) {
+      return entry;
+    }
+    const clean = entry.replace(/^\/+/, '');
+    return clean.startsWith('assets/audio/backgroundMusic/')
+      ? clean
+      : `${BGM_BASE_PATH}/${clean}`;
+  }
+
+  setBgmTracks(tracks = []) {
+    this.bgmTracks = Array.from(
+      new Set(
+        (Array.isArray(tracks) ? tracks : [])
+          .map((t) => this.normalizeBgmUrl(t))
+          .filter(Boolean)
+      )
+    );
+  }
+
+  pickNextBgmIndex() {
+    const len = this.bgmTracks.length;
+    if (len === 0) return -1;
+    if (len === 1) return 0;
+
+    let nextIdx = Math.floor(Math.random() * len);
+    if (nextIdx === this.currentBgmIndex) {
+      nextIdx = (nextIdx + 1 + Math.floor(Math.random() * (len - 1))) % len;
+    }
+    return nextIdx;
   }
 
   loadMuted() {
@@ -53,7 +115,7 @@ class StudioAudio {
   saveMuted() {
     try {
       localStorage.setItem(STORAGE_AUDIO, JSON.stringify({ muted: this.muted }));
-    } catch {}
+    } catch { }
   }
 
   isMuted() {
@@ -97,7 +159,7 @@ class StudioAudio {
       this.previewGain.connect(this.vizGain);
     }
     if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      this.ctx.resume().catch(() => { });
     }
     return this.ctx;
   }
@@ -148,7 +210,89 @@ class StudioAudio {
     }
   }
 
-  // ---------- Procedural Menu BGM ("Obsidian Pulse", 116 BPM) ----------
+  // ---------- Random BGM Playlist (assets/audio/backgroundMusic/) ----------
+  async loadBgmBuffer(url) {
+    if (this.bgmBufferCache.has(url)) return this.bgmBufferCache.get(url);
+    const ctx = this.ensureContext();
+    if (!ctx) return null;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const arrayBuf = await res.arrayBuffer();
+    const audioBuf = await ctx.decodeAudioData(arrayBuf);
+    this.bgmBufferCache.set(url, audioBuf);
+    return audioBuf;
+  }
+
+  stopBgmSource(immediate = false) {
+    const node = this.bgmSource;
+    this.bgmSource = null;
+    if (!node) return;
+    node.onended = null;
+    if (immediate || !this.ctx) {
+      try { node.stop(); } catch { }
+      try { node.disconnect(); } catch { }
+    } else {
+      const now = this.ctx.currentTime;
+      this.bgmGain.gain.cancelScheduledValues(now);
+      this.bgmGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      setTimeout(() => {
+        try { node.stop(); } catch { }
+        try { node.disconnect(); } catch { }
+      }, 240);
+    }
+  }
+
+  async playRandomBgmTrack(seq = ++this.bgmPlaySeq) {
+    if (!this.bgmWanted || this.bgmTracks.length === 0) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const idx = this.pickNextBgmIndex();
+    if (idx < 0) return;
+    this.currentBgmIndex = idx;
+    const url = this.bgmTracks[idx];
+
+    try {
+      const buffer = await this.loadBgmBuffer(url);
+      if (seq !== this.bgmPlaySeq || !this.bgmWanted || !buffer) return;
+
+      this.stopBgmSource(true);
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = this.bgmTracks.length === 1;
+      source.connect(this.bgmGain);
+
+      source.onended = () => {
+        if (source.loop) return;
+        if (seq === this.bgmPlaySeq && this.bgmWanted && this.bgmRunning && !this.previewActive) {
+          this.playRandomBgmTrack(this.bgmPlaySeq);
+        }
+      };
+
+      const now = ctx.currentTime;
+      if (!this.previewActive) {
+        this.bgmGain.gain.cancelScheduledValues(now);
+        this.bgmGain.gain.setValueAtTime(0.001, now);
+        this.bgmGain.gain.setTargetAtTime(0.42, now, 0.25);
+      }
+
+      source.start(now);
+      this.bgmSource = source;
+      this.bgmRunning = true;
+    } catch (err) {
+      if (seq === this.bgmPlaySeq && this.bgmWanted) {
+        console.warn('No se pudo cargar pista de BGM:', url, err.message);
+        this.bgmTracks.splice(idx, 1);
+        if (this.bgmTracks.length > 0) {
+          this.playRandomBgmTrack(seq);
+        } else {
+          this.bgmRunning = false;
+        }
+      }
+    }
+  }
+
   startMenuBgm() {
     this.bgmWanted = true;
     const ctx = this.ensureContext();
@@ -160,21 +304,9 @@ class StudioAudio {
       this.bgmGain.gain.setTargetAtTime(0.42, now, 0.25);
     }
 
-    if (this.bgmRunning) return;
+    if (this.bgmRunning && this.bgmSource) return;
     this.bgmRunning = true;
-    this.stepIdx = 0;
-    this.nextStepTime = now + 0.08;
-
-    const stepDur = 60 / 116 / 4; // 16th-note grid at 116 BPM (~0.129s)
-    this.bgmTimer = setInterval(() => {
-      if (!this.ctx || !this.bgmRunning) return;
-      if (this.ctx.state !== 'running') return;
-      while (this.nextStepTime < this.ctx.currentTime + 0.22) {
-        this.scheduleBgmStep(this.stepIdx, this.nextStepTime, stepDur);
-        this.nextStepTime += stepDur;
-        this.stepIdx++;
-      }
-    }, 50);
+    this.playRandomBgmTrack(++this.bgmPlaySeq);
   }
 
   fadeBgmTo(level, tc = 0.2) {
@@ -186,111 +318,15 @@ class StudioAudio {
 
   stopMenuBgm(immediate = false) {
     this.bgmWanted = false;
-    if (this.bgmTimer) {
-      clearInterval(this.bgmTimer);
-      this.bgmTimer = null;
-    }
+    this.bgmPlaySeq++;
     this.bgmRunning = false;
+    this.stopBgmSource(immediate);
+
     if (this.ctx && this.bgmGain) {
       const now = this.ctx.currentTime;
       this.bgmGain.gain.cancelScheduledValues(now);
       if (immediate) this.bgmGain.gain.setValueAtTime(0, now);
       else this.bgmGain.gain.setTargetAtTime(0, now, 0.08);
-    }
-  }
-
-  scheduleBgmStep(step, t, stepDur) {
-    const ctx = this.ctx;
-    const barStep = step % 16;
-    const chord = CHORDS[Math.floor(step / 16) % CHORDS.length];
-
-    // 1. Warm filtered chord pad on beat 1 of each bar
-    if (barStep === 0) {
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(620, t);
-      filter.frequency.linearRampToValueAtTime(1150, t + stepDur * 8);
-      filter.frequency.linearRampToValueAtTime(520, t + stepDur * 16);
-
-      const padGain = ctx.createGain();
-      padGain.gain.setValueAtTime(0.001, t);
-      padGain.gain.linearRampToValueAtTime(0.085, t + stepDur * 2.5);
-      padGain.gain.setValueAtTime(0.075, t + stepDur * 12);
-      padGain.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 16.4);
-      filter.connect(padGain).connect(this.bgmGain);
-
-      for (const freq of chord.slice(1, 5)) {
-        const osc = ctx.createOscillator();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, t);
-        osc.connect(filter);
-        osc.start(t);
-        osc.stop(t + stepDur * 16.6);
-      }
-    }
-
-    // 2. Deep pulsing sub-bass on 0, 6, 10
-    if (barStep === 0 || barStep === 6 || barStep === 10) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(chord[0], t);
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.24, t + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 3.6);
-      osc.connect(gain).connect(this.bgmGain);
-      osc.start(t);
-      osc.stop(t + stepDur * 3.8);
-    }
-
-    // 3. Soft studio kick on beats 1 and 3 (steps 0, 8) + ghost on 14
-    if (barStep === 0 || barStep === 8 || barStep === 14) {
-      const accent = barStep === 14 ? 0.10 : 0.20;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(115, t);
-      osc.frequency.exponentialRampToValueAtTime(40, t + 0.09);
-      gain.gain.setValueAtTime(accent, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-      osc.connect(gain).connect(this.bgmGain);
-      osc.start(t);
-      osc.stop(t + 0.15);
-    }
-
-    // 4. Crisp off-beat metallic hi-hat pulse (gives presence in upper logarithmic bands)
-    if (barStep % 2 === 1) {
-      const accent = barStep % 4 === 2 ? 0.052 : 0.028;
-      const osc = ctx.createOscillator();
-      const hp = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(5600 + (step % 4) * 580, t);
-      hp.type = 'highpass';
-      hp.frequency.setValueAtTime(4200, t);
-      gain.gain.setValueAtTime(accent, t);
-      gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.045);
-      osc.connect(hp).connect(gain).connect(this.bgmGain);
-      osc.start(t);
-      osc.stop(t + 0.05);
-    }
-
-    // 5. Delicate glassy pluck arpeggio on alternating 16ths (spans mid & upper-mid octaves)
-    if (barStep % 2 === 0) {
-      const noteFreq = chord[ARP_PATTERN[barStep]] * (barStep === 12 || barStep === 4 ? 2 : 1);
-      const osc = ctx.createOscillator();
-      const lp = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(noteFreq, t);
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(5200, t);
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.068, t + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0008, t + stepDur * 2.4);
-      osc.connect(lp).connect(gain).connect(this.bgmGain);
-      osc.start(t);
-      osc.stop(t + stepDur * 2.6);
     }
   }
 
@@ -371,15 +407,15 @@ class StudioAudio {
     this.previewSource = null;
     if (!node) return;
     if (immediate || !this.ctx) {
-      try { node.stop(); } catch {}
-      try { node.disconnect(); } catch {}
+      try { node.stop(); } catch { }
+      try { node.disconnect(); } catch { }
     } else {
       const now = this.ctx.currentTime;
       this.previewGain.gain.cancelScheduledValues(now);
       this.previewGain.gain.setTargetAtTime(0.0001, now, 0.06);
       setTimeout(() => {
-        try { node.stop(); } catch {}
-        try { node.disconnect(); } catch {}
+        try { node.stop(); } catch { }
+        try { node.disconnect(); } catch { }
       }, 220);
     }
   }
@@ -391,7 +427,7 @@ class StudioAudio {
     this.stopPreviewNode(immediate);
 
     if (restoreBgm && this.bgmWanted) {
-      if (!this.bgmRunning) this.startMenuBgm();
+      if (!this.bgmRunning || !this.bgmSource) this.startMenuBgm();
       else this.fadeBgmTo(0.42, 0.28);
     }
   }
@@ -500,8 +536,147 @@ class StudioAudio {
           osc.stop(t0 + 0.36);
         });
       }
-    } catch {}
+    } catch { }
+  }
+
+  setBeatDetector(lib) {
+    this.beatLib = lib;
+    this.beatAnalyzerInstance = null;
+  }
+
+  onBeat(callback) {
+    if (typeof callback !== 'function') return () => { };
+    this.beatListeners.add(callback);
+    return () => this.beatListeners.delete(callback);
+  }
+
+  emitBeat(detail = {}) {
+    const payload = {
+      time: detail.time ?? performance.now(),
+      count: ++this.beatCount,
+      energy: detail.energy ?? 1,
+      bpm: detail.bpm ?? null,
+      source: detail.source ?? 'realtime',
+    };
+    this.beatPulse = 1;
+    this.lastBeatTime = payload.time;
+    for (const fn of this.beatListeners) {
+      try {
+        fn(payload);
+      } catch { }
+    }
+  }
+
+  async analyzeAudioBufferBeats(audioBuffer) {
+    const lib = this.beatLib || globalThis.BeatBeatJs || globalThis.beatBeatJs;
+    if (!lib || !audioBuffer) return null;
+
+    if (typeof lib.analyze === 'function') {
+      return await lib.analyze(audioBuffer);
+    }
+    if (typeof lib === 'function') {
+      const instance = new lib(audioBuffer);
+      if (typeof instance.analyze === 'function') return await instance.analyze();
+      if (typeof instance.getBeats === 'function') return await instance.getBeats();
+      return instance;
+    }
+    return null;
+  }
+
+  updateBeat(now = performance.now(), sensitivity = 1.2, dt = 1 / 60) {
+    // Avoid double-stepping if called multiple times on the same animation frame
+    if (now === this.lastBeatUpdateTime) {
+      return this.getBeatState();
+    }
+    const delta = this.lastBeatUpdateTime ? Math.min(0.1, (now - this.lastBeatUpdateTime) / 1000) : dt;
+    this.lastBeatUpdateTime = now;
+
+    const lib = this.beatLib || globalThis.BeatBeatJs || globalThis.beatBeatJs;
+    let handledByLib = false;
+
+    if (lib && this.analyser && !this.muted && (this.bgmRunning || this.previewActive)) {
+      try {
+        if (!this.beatAnalyzerInstance && typeof lib === 'function') {
+          this.beatAnalyzerInstance = new lib(this.ctx, this.analyser);
+        }
+        const target = this.beatAnalyzerInstance || lib;
+        if (typeof target.update === 'function') {
+          const res = target.update(now);
+          handledByLib = true;
+          if (res && (res.beat || res.isBeat || res.detected)) {
+            this.emitBeat({
+              time: now,
+              energy: res.energy ?? res.intensity ?? 1,
+              bpm: res.bpm ?? null,
+              source: 'beat-beat-js',
+            });
+          }
+        } else if (typeof target.detect === 'function') {
+          const res = target.detect();
+          handledByLib = true;
+          if (res && (res.beat || res.isBeat || res.detected)) {
+            this.emitBeat({
+              time: now,
+              energy: res.energy ?? res.intensity ?? 1,
+              bpm: res.bpm ?? null,
+              source: 'beat-beat-js',
+            });
+          }
+        }
+      } catch {
+        handledByLib = false;
+      }
+    }
+
+    if (!handledByLib) {
+      if (!this.spectrumBuffer && this.analyser) {
+        this.spectrumBuffer = new Uint8Array(this.analyser.frequencyBinCount);
+      }
+      const live = this.spectrumBuffer ? this.getSpectrum(this.spectrumBuffer) : false;
+
+      if (live) {
+        let low = 0;
+        for (let i = 1; i <= 8; i++) low += this.spectrumBuffer[i];
+        low /= 8 * 255;
+
+        let all = 0;
+        for (let i = 1; i < 256; i++) all += this.spectrumBuffer[i];
+        all /= 255 * 255;
+
+        this.beatLevel += (all - this.beatLevel) * 0.2;
+
+        const isBeat =
+          low * sensitivity > this.beatAvg * 1.18 + 0.04 &&
+          low > 0.2 &&
+          now - this.lastBeatTime > 180;
+
+        this.beatAvg += (low - this.beatAvg) * 0.06;
+
+        if (isBeat) {
+          this.emitBeat({
+            time: now,
+            energy: Math.min(1, low * sensitivity),
+            source: 'low-band',
+          });
+        }
+      } else {
+        this.beatLevel += (0 - this.beatLevel) * 0.1;
+        this.beatAvg *= 0.95;
+      }
+    }
+
+    this.beatPulse *= Math.exp(-delta * 5.5);
+    return this.getBeatState();
+  }
+
+  getBeatState() {
+    return {
+      pulse: this.beatPulse,
+      level: this.beatLevel,
+      count: this.beatCount,
+      lastBeatTime: this.lastBeatTime,
+    };
   }
 }
 
-export const studioAudio = new StudioAudio();
+export const studioAudio = new StudioAudio(BGM_TRACKS, BeatBeatJs);

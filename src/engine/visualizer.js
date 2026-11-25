@@ -93,6 +93,20 @@ export function readVizConfig() {
     gameBoost: Math.max(1, cssNum(cs, '--viz-game-boost', 2.5)),
     gameAlpha: Math.max(0.05, Math.min(1, cssNum(cs, '--viz-game-alpha', 0.42))),
     gameHeightFrac: Math.max(0.04, Math.min(0.45, cssNum(cs, '--viz-game-height-frac', 0.16))),
+
+    radialMode: Math.round(cssNum(cs, '--viz-radial-mode', 4)),
+    radialBoost: Math.max(1, cssNum(cs, '--viz-radial-boost', 2.9)),
+    radialAlpha: Math.max(0.05, Math.min(1, cssNum(cs, '--viz-radial-alpha', 0.5))),
+    radialFocusGain: Math.max(1, cssNum(cs, '--viz-radial-focus-gain', 1.7)),
+    radialIdleGain: Math.max(0, Math.min(1, cssNum(cs, '--viz-radial-idle-gain', 0.55))),
+    radialFocusSpread: Math.max(2, cssNum(cs, '--viz-radial-focus-spread', 16)),
+    radialGain: Math.max(0.1, Math.min(16, cssNum(cs, '--viz-radial-gain', 2.5))),
+    radialColor: cssStr(cs, '--viz-radial-color', '#24e0ff'),
+    radialDisc: cssStr(cs, '--viz-radial-disc', 'rgba(36,224,255,0.1)'),
+    radialInner: Math.max(20, cssNum(cs, '--viz-radial-inner', 150)),
+    radialBar: Math.max(10, cssNum(cs, '--viz-radial-bar', 100)),
+    radialBlock: Math.max(2, cssNum(cs, '--viz-radial-block', 9)),
+    radialGap: Math.max(0, cssNum(cs, '--viz-radial-gap', 3)),
   };
 }
 
@@ -376,9 +390,51 @@ export function createGameplayAnalyzer(audioCtx, sourceNode) {
     },
     getBars: () => (analyzer.isDestroyed ? [] : analyzer.getBars()),
     destroy: () => {
-      try { analyzer.destroy(); } catch {}
-      try { sourceNode.disconnect(tapGain); } catch {}
-      try { tapGain.disconnect(); } catch {}
+      try { analyzer.destroy(); } catch { }
+      try { sourceNode.disconnect(tapGain); } catch { }
+      try { tapGain.disconnect(); } catch { }
+    },
+  };
+}
+
+export function createRadialAnalyzer(studioAudio) {
+  const binding = studioAudio.getVisualizerSource();
+  if (!binding) return null;
+  const cfg = readVizConfig();
+  studioAudio.setVisualizerGain(cfg.audioGain);
+
+  const tapGain = binding.audioCtx.createGain();
+  tapGain.gain.value = cfg.radialGain;
+  binding.source.connect(tapGain);
+
+  const analyzer = new AudioMotionAnalyzer({
+    audioCtx: binding.audioCtx,
+    source: tapGain,
+    useCanvas: false,
+    connectSpeakers: false,
+    frequencyScale: cfg.frequencyScale,
+    fftSize: cfg.fftSize,
+    mode: cfg.radialMode,
+    ansiBands: cfg.ansiBands,
+    minFreq: cfg.minFreq,
+    maxFreq: cfg.maxFreq,
+    minDecibels: cfg.minDecibels,
+    maxDecibels: cfg.maxDecibels,
+    smoothing: cfg.smoothing,
+    weightingFilter: cfg.weightingFilter,
+    linearAmplitude: cfg.linearAmplitude,
+    linearBoost: cfg.radialBoost,
+    showPeaks: true,
+    fadePeaks: true,
+  });
+
+  return {
+    cfg,
+    getBars: () => (analyzer.isDestroyed ? [] : analyzer.getBars()),
+    destroy: () => {
+      try { analyzer.destroy(); } catch { }
+      try { binding.source.disconnect(tapGain); } catch { }
+      try { tapGain.disconnect(); } catch { }
     },
   };
 }

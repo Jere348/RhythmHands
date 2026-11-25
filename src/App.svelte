@@ -1,21 +1,19 @@
 <script>
-  import { onMount } from 'svelte';
-  import { app } from './stores/app.svelte.js';
-  import { initGameEngine } from './engine/game.js';
-  import { studioAudio } from './engine/audio.js';
-  import { vizManager } from './engine/visualizer.js';
+  import { onMount } from "svelte";
+  import { app } from "./stores/app.svelte.js";
+  import { initGameEngine } from "./engine/game.js";
+  import { studioAudio } from "./engine/audio.js";
+  import { vizManager } from "./engine/visualizer.js";
 
-  import Backdrop from './components/layout/Backdrop.svelte';
-  import TopBar from './components/layout/TopBar.svelte';
-  import PrepareOverlay from './components/layout/PrepareOverlay.svelte';
-  import AudioVisualizer from './components/ui/AudioVisualizer.svelte';
+  import BentoGridBackground from "./components/layout/BentoGridBackground.svelte";
+  import PrepareOverlay from "./components/layout/PrepareOverlay.svelte";
 
-  import TitleScreen from './components/screens/TitleScreen.svelte';
-  import MainMenuScreen from './components/screens/MainMenuScreen.svelte';
-  import SongsScreen from './components/screens/SongsScreen.svelte';
-  import HowToScreen from './components/screens/HowToScreen.svelte';
-  import SettingsScreen from './components/screens/SettingsScreen.svelte';
-  import ResultsScreen from './components/screens/ResultsScreen.svelte';
+  import TitleScreen from "./components/screens/TitleScreen.svelte";
+  import MainMenuScreen from "./components/screens/MainMenuScreen.svelte";
+  import SongsScreen from "./components/screens/SongsScreen.svelte";
+  import HowToScreen from "./components/screens/HowToScreen.svelte";
+  import SettingsScreen from "./components/screens/SettingsScreen.svelte";
+  import ResultsScreen from "./components/screens/ResultsScreen.svelte";
 
   let camVideo = $state(null);
   let gameCanvas = $state(null);
@@ -38,80 +36,83 @@
     handleFirstGesture();
 
     if (app.isGameRunning) {
-      if (e.key === 'Enter' || e.key === ' ') e.preventDefault();
+      if (e.key === "Enter" || e.key === " ") e.preventDefault();
       return;
     }
 
-    if (app.screen === 'title') {
-      if (e.key === 'Enter' || e.key === ' ') {
+    if (app.screen === "title") {
+      if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        app.showScreen('main', 'confirm');
+        app.showScreen("main", "confirm");
       }
       return;
     }
 
-    if (app.screen === 'main') {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+    if (app.screen === "main") {
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") {
         e.preventDefault();
-        studioAudio.playSfx('tick');
+        studioAudio.playSfx("tick");
         app.mainMenuFocusIdx = (app.mainMenuFocusIdx + 1) % 4;
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
         e.preventDefault();
-        studioAudio.playSfx('tick');
+        studioAudio.playSfx("tick");
         app.mainMenuFocusIdx = (app.mainMenuFocusIdx + 3) % 4;
-      } else if (e.key === 'Enter') {
+      } else if (e.key === "Enter") {
         e.preventDefault();
-        const actions = ['songs', 'howto', 'settings', 'quit'];
+        const actions = ["songs", "howto", "settings", "quit"];
         const chosen = actions[app.mainMenuFocusIdx];
-        if (chosen === 'quit') {
-          studioAudio.playSfx('back');
+        if (chosen === "quit") {
+          studioAudio.playSfx("back");
           window.close();
         } else if (chosen) {
-          app.showScreen(chosen, 'confirm');
+          app.showScreen(chosen, "confirm");
         }
-      } else if (e.key === 'Escape') {
+      } else if (e.key === "Escape") {
         e.preventDefault();
-        app.showScreen('title', 'back');
+        app.showScreen("title", "back");
       }
       return;
     }
 
-    if (app.screen === 'songs') {
-      if (e.key === 'ArrowUp') {
+    if (app.screen === "songs") {
+      if (e.key === "ArrowUp") {
         e.preventDefault();
         if (app.songs.length > 1) app.selectSong(app.selectedSongIdx - 1);
-      } else if (e.key === 'ArrowDown') {
+      } else if (e.key === "ArrowDown") {
         e.preventDefault();
         if (app.songs.length > 1) app.selectSong(app.selectedSongIdx + 1);
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === "ArrowLeft") {
         e.preventDefault();
         app.cycleDiff(-1);
-      } else if (e.key === 'ArrowRight') {
+      } else if (e.key === "ArrowRight") {
         e.preventDefault();
         app.cycleDiff(1);
-      } else if (e.key === 'Enter') {
+      } else if (e.key === "Enter") {
         e.preventDefault();
         app.launchSong();
-      } else if (e.key === 'Escape') {
+      } else if (e.key === "Escape") {
         e.preventDefault();
-        app.showScreen('main', 'back');
+        app.showScreen("main", "back");
       }
       return;
     }
 
-    if (app.screen === 'howto' || app.screen === 'settings') {
-      if (e.key === 'Escape') {
+    if (app.screen === "howto" || app.screen === "settings") {
+      if (e.key === "Escape") {
         e.preventDefault();
-        app.showScreen('main', 'back');
+        app.showScreen("main", "back");
       }
       return;
     }
 
-    if (app.screen === 'results') {
-      if (e.key === 'Escape') {
+    if (app.screen === "results") {
+      if (e.key === "Escape") {
         e.preventDefault();
-        app.showScreen('songs', 'back');
-      } else if (e.key === 'Enter' && document.activeElement?.id !== 'btn-back-songs') {
+        app.showScreen("songs", "back");
+      } else if (
+        e.key === "Enter" &&
+        document.activeElement?.id !== "btn-back-songs"
+      ) {
         e.preventDefault();
         app.launchSong();
       }
@@ -121,42 +122,38 @@
 
 <svelte:window onkeydown={handleKeydown} onpointerdown={handleFirstGesture} />
 
-<video bind:this={camVideo} id="cam" class="hidden-cam" playsinline muted></video>
+<video bind:this={camVideo} id="cam" class="hidden-cam" playsinline muted
+></video>
 
-<Backdrop coverUrl={app.currentCoverUrl} showAlbumBlur={app.screen === 'songs'} />
-
-<AudioVisualizer
-  id="bg-viz"
-  variant="horizon"
-  screen={app.screen}
-  active={!app.isGameRunning}
+<BentoGridBackground
+  accent="#7730f2"
+  point={{ x: 0.78, y: 0.22 }}
+  radius={650}
 />
 
 <div id="ui-root">
-  <TopBar
-    showBrand={app.screen !== 'title' && app.screen !== 'main'}
-    muted={app.audioMuted}
-    hidden={app.hideUIForGame}
-    ontoggleaudio={() => app.toggleAudio()}
-  />
-
   {#if !app.hideUIForGame}
-    {#if app.screen === 'title'}
-      <TitleScreen onstart={() => app.showScreen('main', 'confirm')} />
-    {:else if app.screen === 'main'}
+    {#if app.screen === "title"}
+      <TitleScreen onstart={() => app.showScreen("main", "confirm")} />
+    {:else if app.screen === "main"}
       <MainMenuScreen
         focusIdx={app.mainMenuFocusIdx}
-        onfocus={(idx) => { app.mainMenuFocusIdx = idx; }}
-        onnavigate={(target) => app.showScreen(target, 'confirm')}
-        onquit={() => { studioAudio.playSfx('back'); window.close(); }}
+        onfocus={(idx) => {
+          app.mainMenuFocusIdx = idx;
+        }}
+        onnavigate={(target) => app.showScreen(target, "confirm")}
+        onquit={() => {
+          studioAudio.playSfx("back");
+          window.close();
+        }}
       />
-    {:else if app.screen === 'songs'}
+    {:else if app.screen === "songs"}
       <SongsScreen />
-    {:else if app.screen === 'howto'}
+    {:else if app.screen === "howto"}
       <HowToScreen />
-    {:else if app.screen === 'settings'}
+    {:else if app.screen === "settings"}
       <SettingsScreen />
-    {:else if app.screen === 'results'}
+    {:else if app.screen === "results"}
       <ResultsScreen />
     {/if}
   {/if}

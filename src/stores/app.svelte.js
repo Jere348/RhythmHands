@@ -37,9 +37,9 @@ export const DEFAULT_SETTINGS = {
 };
 
 export const DIFF_META = {
-  easy:   { label: 'Fácil',   level: 1, order: 1 },
-  normal: { label: 'Medio',   level: 2, order: 2 },
-  hard:   { label: 'Difícil', level: 3, order: 3 },
+  easy: { label: 'Fácil', level: 1, order: 1 },
+  normal: { label: 'Medio', level: 2, order: 2 },
+  hard: { label: 'Difícil', level: 3, order: 3 },
 };
 
 export const MODE_LABEL = { melody: '2 Dedos', classic: 'Clásico' };
@@ -152,7 +152,7 @@ class AppStore {
     onCameraStatus((status) => {
       this.cameraStatus = status;
       if (status.state === 'ready' && this.settings.camera.source === 'webcam') {
-        this.refreshWebcams().catch(() => {});
+        this.refreshWebcams().catch(() => { });
       }
     });
 
@@ -163,13 +163,13 @@ class AppStore {
   }
 
   saveSettings() {
-    try { localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(this.settings)); } catch {}
+    try { localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(this.settings)); } catch { }
   }
 
   saveBestRecord(songId, diff, record, mode = this.selectedMode) {
     const key = bestRecordKey(songId, diff, mode);
     this.bestRecords = { ...this.bestRecords, [key]: record };
-    try { localStorage.setItem(STORAGE_BEST, JSON.stringify(this.bestRecords)); } catch {}
+    try { localStorage.setItem(STORAGE_BEST, JSON.stringify(this.bestRecords)); } catch { }
   }
 
   unlockAudio() {
@@ -206,9 +206,9 @@ class AppStore {
     if (name === 'songs' && this.currentSong) {
       this.scheduleSongPreview(this.currentSong);
     } else if (name === 'settings') {
-      this.refreshWebcams().catch(() => {});
+      this.refreshWebcams().catch(() => { });
       if (this.settings.camera.source === 'phone') {
-        this.refreshPhoneProbe({ autoConnect: this.cameraStatus.state !== 'ready' }).catch(() => {});
+        this.refreshPhoneProbe({ autoConnect: this.cameraStatus.state !== 'ready' }).catch(() => { });
       }
     }
     this.audioMuted = studioAudio.isMuted();
@@ -399,7 +399,7 @@ class AppStore {
     this.saveSettings();
     const res = await configureCamera({ ...this.settings.camera });
     if (res?.ok && this.settings.camera.source === 'webcam') {
-      this.refreshWebcams().catch(() => {});
+      this.refreshWebcams().catch(() => { });
     }
     return res;
   }

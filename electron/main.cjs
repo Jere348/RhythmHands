@@ -188,7 +188,7 @@ app.whenReady().then(async () => {
     onStatus: (status) => safeSend('phone-cam:status', status),
   }));
 
-  const stopPhoneCamera = () => { phoneCamera.stop().catch(() => {}); };
+  const stopPhoneCamera = () => { phoneCamera.stop().catch(() => { }); };
   win.on('closed', stopPhoneCamera);
   app.on('before-quit', stopPhoneCamera);
 

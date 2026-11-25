@@ -1,6 +1,8 @@
 <script>
-  import Icon from '../ui/Icon.svelte';
-  import { studioAudio } from '../../engine/audio.js';
+  import { onMount } from "svelte";
+  import Icon from "../ui/Icon.svelte";
+  import RadialVisualizer from "../ui/RadialVisualizer.svelte";
+  import { studioAudio } from "../../engine/audio.js";
 
   let {
     focusIdx = 0,
@@ -11,74 +13,132 @@
 
   let logoFailed = $state(false);
   let btnEls = $state([]);
+  let screenEl = $state(null);
+  let beatVal = $state(0);
+  let beatStrongVal = $state(0);
+
+  const rootStyle = getComputedStyle(document.documentElement);
+  const angleTop =
+    parseFloat(rootStyle.getPropertyValue("--main-item-angle-top")) || 72;
+  const angleStep =
+    parseFloat(rootStyle.getPropertyValue("--main-item-angle-step")) || 20;
 
   const items = [
-    { action: 'goto-songs',    title: 'JUGAR',      icon: 'play',    tone: 'primary' },
-    { action: 'goto-howto',    title: 'CÓMO JUGAR', icon: 'wave',    tone: 'default' },
-    { action: 'goto-settings', title: 'AJUSTES',    icon: 'sliders', tone: 'default' },
-    { action: 'quit-app',      title: 'SALIR',      icon: 'power',   tone: 'danger' },
-  ];
+    { action: "goto-songs", title: "JUGAR", icon: "play" },
+    { action: "goto-howto", title: "CÓMO JUGAR", icon: "wave" },
+    { action: "goto-settings", title: "AJUSTES", icon: "sliders" },
+    { action: "quit-app", title: "SALIR", icon: "power" },
+  ].map((item, i) => ({ ...item, angle: angleTop - i * angleStep }));
+
+  const focusAngle = $derived(items[focusIdx]?.angle ?? angleTop);
 
   $effect(() => {
-    btnEls[focusIdx]?.focus();
+    btnEls[focusIdx]?.focus({ preventScroll: true });
+  });
+
+  onMount(() => {
+    let raf = 0;
+    let last = performance.now();
+
+    const tick = (now) => {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+
+      const { pulse } = studioAudio.updateBeat(now, 1.2, dt);
+      const strong = pulse * pulse;
+      beatVal = pulse;
+      beatStrongVal = strong;
+
+      if (screenEl) {
+        screenEl.style.setProperty("--beat", pulse.toFixed(4));
+        screenEl.style.setProperty("--beat-strong", strong.toFixed(4));
+      }
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   });
 
   function trigger(action) {
-    if (action === 'goto-songs') onnavigate('songs');
-    else if (action === 'goto-howto') onnavigate('howto');
-    else if (action === 'goto-settings') onnavigate('settings');
-    else if (action === 'quit-app') onquit();
+    if (action === "goto-songs") onnavigate("songs");
+    else if (action === "goto-howto") onnavigate("howto");
+    else if (action === "goto-settings") onnavigate("settings");
+    else if (action === "quit-app") onquit();
   }
 </script>
 
-<section id="screen-main" class="screen" aria-label="Menú principal">
-  <div class="main-stage">
-    <div class="main-brand">
-      {#if !logoFailed}
-        <img
-          class="main-menu-logo"
-          src="assets/sprites/logo.svg"
-          alt="RhythmHands"
-          onerror={() => { logoFailed = true; }}
-        />
-      {:else}
-        <h1 class="main-menu-fallback-title">RHYTHM<span>//HANDS</span></h1>
-      {/if}
-    </div>
+<section
+  bind:this={screenEl}
+  id="screen-main"
+  class="screen"
+  aria-label="Menú principal"
+>
+  <RadialVisualizer {focusAngle} beat={beatVal} beatStrong={beatStrongVal} />
 
-    <nav class="main-menu-nav" aria-label="Menú">
-      {#each items as item, idx (item.action)}
-        <button
-          bind:this={btnEls[idx]}
-          type="button"
-          class="menu-item tone-{item.tone}"
-          class:is-focused={idx === focusIdx}
-          data-action={item.action}
-          onclick={() => trigger(item.action)}
-          onmouseenter={() => {
-            if (focusIdx !== idx) {
-              onfocus(idx);
-              studioAudio.playSfx('tick');
-            }
-          }}
-        >
-          <span class="menu-item-bar"></span>
-          <span class="menu-ico"><Icon name={item.icon} size={22} /></span>
-          <span class="menu-item-title">{item.title}</span>
-        </button>
-      {/each}
-    </nav>
+  <div class="main-brand">
+    <img
+      class="main-menu-logo"
+      src="assets/sprites/logo.svg"
+      alt="RhythmHands"
+      onerror={() => {
+        logoFailed = true;
+      }}
+    />
   </div>
+
+  <nav class="wheel" aria-label="Menú">
+    <div class="beat-core" aria-hidden="true"></div>
+
+    {#each items as item, idx (item.action)}
+      <button
+        bind:this={btnEls[idx]}
+        type="button"
+        class="menu-item"
+        class:is-focused={idx === focusIdx}
+        style="--a: {item.angle}"
+        data-action={item.action}
+        onclick={() => trigger(item.action)}
+        onmouseenter={() => {
+          if (focusIdx !== idx) {
+            onfocus(idx);
+            studioAudio.playSfx("tick");
+          }
+        }}
+      >
+        <span class="menu-inner">
+          <span class="menu-ico"><Icon name={item.icon} size={32} /></span>
+          <span class="menu-item-title">{item.title}</span>
+        </span>
+      </button>
+    {/each}
+  </nav>
 </section>
 
 <style>
-  .main-stage {
-    width: var(--main-max-w);
+  .screen {
+    --beat: 0;
+    --beat-strong: 0;
+    --menu-scale: 1.24;
+    position: relative;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 36px;
-    padding-left: clamp(8px, 4vw, 56px);
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+
+  .main-brand {
+    align-self: flex-end;
+    margin-top: 28px;
+    margin-right: 44px;
+    position: relative;
+    z-index: 3;
+    transform: translateY(calc(var(--beat) * -1.5px))
+      scale(calc(1 + var(--beat) * 0.006));
+    will-change: transform;
   }
 
   .main-menu-logo {
@@ -87,84 +147,146 @@
     display: block;
   }
 
-  .main-menu-fallback-title {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 3rem;
-    letter-spacing: 0.1em;
+  .wheel {
+    position: fixed;
+    left: 0;
+    bottom: 0;
+    width: 0;
+    height: 0;
+    z-index: 4;
   }
-  .main-menu-fallback-title span { color: var(--cyan); }
 
-  .main-menu-nav {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+  .beat-core {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 300px;
+    height: 300px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 38% 38%,
+      color-mix(in srgb, #c8a8ff 65%, #ffffff 35%),
+      #c8a8ff 58%,
+      color-mix(in srgb, #c8a8ff 52%, #050811 48%) 100%
+    );
+    transform-origin: 0% 100%;
+    transform: translate(-34%, 34%)
+      translateY(calc(var(--beat-strong) * -4px + var(--beat) * -1.5px))
+      scale(calc(1 + var(--beat) * 0.02 + var(--beat-strong) * 0.035));
+    box-shadow:
+      0 0 calc(158px + var(--beat-strong) * 1056px)
+        color-mix(in srgb, #c8a8ff 88%, transparent),
+      0 0 calc(172px + var(--beat-strong) * 1050px)
+        color-mix(in srgb, #c8a8ff 60%, transparent),
+      inset 0 0 22px rgba(255, 255, 255, 0.5);
+    pointer-events: none;
+    will-change: transform, box-shadow;
   }
 
   .menu-item {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 16px;
-    padding: 12px 26px 12px 18px;
+    --menu-gap: 48px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 2;
+    padding: 8px 0;
     border: none;
-    border-radius: var(--radius-md);
     background: transparent;
     color: var(--muted);
     font-family: var(--font-display);
-    font-size: var(--menu-item-size);
+    font-size: calc(var(--main-item-size, 1.45rem) * var(--menu-scale));
     font-weight: 800;
     letter-spacing: 0.12em;
+    white-space: nowrap;
     cursor: pointer;
-    transition: transform var(--dur-base) var(--ease-spring), color var(--dur-fast) ease, background var(--dur-fast) ease;
+    text-shadow:
+      0 0 10px var(--bg),
+      0 0 4px var(--bg);
+    transform-origin: 0 0;
+    transform: rotate(calc(var(--a) * -1deg))
+      translateX(calc(var(--main-item-radius) + var(--menu-gap)))
+      translateY(-50%);
+    transition: color var(--dur-base) ease;
   }
 
-  .menu-item-bar {
-    width: 4px;
-    height: 24px;
-    border-radius: 4px;
-    background: transparent;
-    transition: height var(--dur-base) ease, background var(--dur-fast) ease;
+  .menu-item:focus-visible {
+    outline: none;
+  }
+
+  .menu-inner {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 18px 6px 14px;
+    border-radius: 10px;
+    transform-origin: 0 50%;
+    transform: translateY(calc(var(--beat) * -1px))
+      scale(calc(1 + var(--beat) * 0.005));
+    transition:
+      transform var(--dur-base) var(--ease-spring),
+      filter 120ms ease;
+    will-change: transform;
+  }
+
+  .menu-inner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--bg, #090b10) 82%, transparent) 0%,
+      color-mix(in srgb, var(--bg, #090b10) 48%, transparent) 65%,
+      transparent 100%
+    );
+    opacity: 0.72;
+    pointer-events: none;
+    transition:
+      opacity var(--dur-base) ease,
+      background var(--dur-base) ease;
   }
 
   .menu-ico {
     display: inline-flex;
-    opacity: 0.55;
-    transition: opacity var(--dur-fast) ease, color var(--dur-fast) ease;
+    max-width: 0;
+    margin-right: 0;
+    overflow: hidden;
+    opacity: 0;
+    color: var(--white);
+    transition:
+      max-width var(--dur-base) var(--ease-spring),
+      margin-right var(--dur-base) var(--ease-spring),
+      opacity var(--dur-base) ease;
   }
 
   .menu-item:hover,
   .menu-item.is-focused {
-    transform: translateX(18px);
     color: var(--text);
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.08), transparent);
   }
 
-  .menu-item:hover .menu-item-bar,
-  .menu-item.is-focused .menu-item-bar {
-    height: 34px;
-    background: var(--cyan);
+  .menu-item:hover .menu-inner::before,
+  .menu-item.is-focused .menu-inner::before {
+    opacity: 1;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, #c8a8ff 24%, var(--bg, #090b10) 76%) 0%,
+      color-mix(in srgb, var(--bg, #090b10) 68%, transparent) 72%,
+      transparent 100%
+    );
+  }
+
+  .menu-item:hover .menu-inner,
+  .menu-item.is-focused .menu-inner {
+    transform: translateY(calc(var(--beat-strong) * -4px + var(--beat) * -1px))
+      scale(calc(var(--main-hover-scale) + var(--beat-strong) * 0.025));
+    filter: brightness(calc(1 + var(--beat-strong) * 0.16));
   }
 
   .menu-item:hover .menu-ico,
   .menu-item.is-focused .menu-ico {
+    max-width: 44px;
+    margin-right: 14px;
     opacity: 1;
-    color: var(--cyan);
-  }
-
-  .menu-item.tone-primary:hover .menu-item-bar,
-  .menu-item.tone-primary.is-focused .menu-item-bar {
-    background: var(--gold);
-  }
-
-  .menu-item.tone-danger:hover .menu-ico,
-  .menu-item.tone-danger.is-focused .menu-ico {
-    color: var(--crimson);
-  }
-
-  .menu-item.tone-danger:hover .menu-item-bar,
-  .menu-item.tone-danger.is-focused .menu-item-bar {
-    background: var(--crimson);
   }
 </style>
