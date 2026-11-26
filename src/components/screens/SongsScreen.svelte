@@ -88,6 +88,11 @@
   }
 
   onMount(() => {
+    app.coverRectProvider = () => {
+      const r = coverEl?.getBoundingClientRect();
+      return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+    };
+
     let raf = 0;
 
     const tick = (now: number) => {
@@ -102,7 +107,10 @@
     };
 
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      app.coverRectProvider = null;
+      cancelAnimationFrame(raf);
+    };
   });
 
   function layoutRows() {
@@ -203,11 +211,13 @@
   }
 
   function handleRowSelect(idx: number) {
+    if (app.launchPhase !== "idle") return;
     if (idx === selectedIdx) launchSelected();
     else selectSong(idx);
   }
 
   function handleWheel(e: WheelEvent) {
+    if (app.launchPhase !== "idle") return;
     wheelAcc += e.deltaY;
     if (Math.abs(wheelAcc) < WHEEL_STEP) return;
     selectSong(selectedIdx + Math.sign(wheelAcc));
@@ -218,6 +228,7 @@
 <section
   id="screen-songs"
   class="screen songs-screen"
+  class:launching={app.launchPhase !== "idle"}
   aria-label="Pistas"
   style="--row-h: {ROW_H}px; --viz-accent: {palette.accentHex}; --viz-avg: {palette.averageHex}; --viz-glow: {palette.glowRgba};"
 >
@@ -443,5 +454,28 @@
     z-index: 0;
     transform: translate(-50%, -50%);
     pointer-events: none;
+  }
+
+  .track-stack,
+  .header-layer,
+  .cover-ring {
+    transition:
+      opacity 420ms ease,
+      transform 520ms var(--ease-spring);
+  }
+
+  .launching .track-stack {
+    opacity: 0;
+    transform: translateX(80px);
+  }
+
+  .launching .header-layer,
+  .launching .cover-ring {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .launching .cover-art {
+    visibility: hidden;
   }
 </style>

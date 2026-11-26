@@ -21,6 +21,17 @@ import { audioEngine, type SfxName } from '../engine/audio.ts';
 const STORAGE_SETTINGS = 'rh-settings';
 const STORAGE_BEST = 'rh-best';
 
+export interface LaunchRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type LaunchPhase = "idle" | "intro" | "reveal" | "playing";
+
+export const LAUNCH_TIMING = { move: 750, hold: 1000, reveal: 700 } as const;
+
 export type ScreenName = 'title' | 'main' | 'songs' | 'howto' | 'settings' | 'results';
 export type CalibrationField = 'speed' | 'latency' | 'sens';
 export type PhoneStatusKind = 'loading' | 'ready' | 'warn' | 'error';
@@ -218,6 +229,10 @@ class AppStore {
       : null,
   );
 
+  launchPhase = $state<LaunchPhase>("idle");
+  launchFromRect = $state<LaunchRect | null>(null);
+  coverRectProvider: (() => LaunchRect | null) | null = null;
+
   boot(): void {
     if (this.#booted) return;
     this.#booted = true;
@@ -355,20 +370,13 @@ class AppStore {
     if (this.isGameRunning || !this.currentSong) return;
     const song = this.currentSong;
 
-    audioEngine.playSfx('confirm');
+    audioEngine.playSfx("confirm");
     audioEngine.suspendForGameplay();
 
+    this.launchFromRect = this.coverRectProvider?.() ?? null;
+    this.launchPhase = "intro";
     this.isGameRunning = true;
-    this.prepareTitle = song.title || song.id;
-    this.showPrepare = true;
     (document.activeElement as HTMLElement | null)?.blur?.();
-
-    const briefTimer = setTimeout(() => {
-      if (this.isGameRunning) {
-        this.showPrepare = false;
-        this.hideUIForGame = true;
-      }
-    }, 360);
 
     let result: GameResult | null = null;
     try {
@@ -380,11 +388,10 @@ class AppStore {
         sens: this.settings.sens,
       });
     } catch (err) {
-      console.error('Error al iniciar partida:', err);
+      console.error("Error al iniciar partida:", err);
     } finally {
-      clearTimeout(briefTimer);
-      this.showPrepare = false;
-      this.hideUIForGame = false;
+      this.launchPhase = "idle";
+      this.launchFromRect = null;
       this.isGameRunning = false;
     }
 

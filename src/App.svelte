@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { animate, type JSAnimation } from "animejs";
-  import { app, type ScreenName } from "./stores/app.svelte.ts";
   import { audioEngine } from "./engine/audio.ts";
+  import SongIntro from "./components/screens/SongIntro.svelte";
+  import { app, LAUNCH_TIMING, type ScreenName } from "./stores/app.svelte.ts";
 
   import BentoGridBackground from "./components/layout/BentoGridBackground.svelte";
   import PrepareOverlay from "./components/layout/PrepareOverlay.svelte";
@@ -179,7 +180,11 @@
 />
 
 {#if app.isGameRunning && app.currentSong}
-  <div id="game-root">
+  <div
+    id="game-root"
+    class:shown={app.launchPhase === "reveal" || app.launchPhase === "playing"}
+    style:--reveal-ms="{LAUNCH_TIMING.reveal}ms"
+  >
     <GameScreen
       songId={app.currentSong.id}
       diff={app.selectedDiff}
@@ -189,12 +194,14 @@
       mirror={app.settings.camera.mirror}
       coverUrl={app.currentCoverUrl}
       onfinish={() => {
-        app.hideUIForGame = false;
+        app.launchPhase = "idle";
         app.isGameRunning = false;
       }}
     />
   </div>
-{:else if !app.hideUIForGame}
+{/if}
+
+{#if !app.isGameRunning || app.launchPhase !== "playing"}
   <div id="ui-root">
     {#if app.screen === "title"}
       <TitleScreen onstart={() => app.showScreen("main", "confirm")} />
@@ -221,6 +228,17 @@
   </div>
 {/if}
 
+{#if app.currentSong && (app.launchPhase === "intro" || app.launchPhase === "reveal")}
+  <SongIntro
+    title={app.currentSong.title || app.currentSong.id}
+    artist={app.currentSong.artist}
+    coverUrl={app.currentCoverUrl}
+    fromRect={app.launchFromRect}
+    onreveal={() => (app.launchPhase = "reveal")}
+    ondone={() => (app.launchPhase = "playing")}
+  />
+{/if}
+
 <PrepareOverlay visible={app.showPrepare} title={app.prepareTitle} />
 
 <style>
@@ -240,5 +258,13 @@
     position: fixed;
     inset: 0;
     z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--reveal-ms, 700ms) ease;
+  }
+
+  #game-root.shown {
+    opacity: 1;
+    pointer-events: auto;
   }
 </style>
