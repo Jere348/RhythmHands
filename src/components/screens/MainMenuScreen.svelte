@@ -26,7 +26,7 @@
 
   const baseItems: MenuItem[] = [
     { action: "goto-songs", title: "JUGAR", icon: "play" },
-    { action: "goto-howto", title: "CÓMO JUGAR", icon: "wave" },
+    { action: "goto-howto", title: "CÓMO JUGAR", icon: "help" },
     { action: "goto-settings", title: "AJUSTES", icon: "sliders" },
     { action: "quit-app", title: "SALIR", icon: "power" },
   ];

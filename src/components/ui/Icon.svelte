@@ -17,6 +17,7 @@
   import IconRetry from "~icons/carbon/restart";
   import IconDisc from "~icons/carbon/recording";
   import IconError from "~icons/carbon/error";
+  import IconHelp from "~icons/carbon/help";
 
   const icons = {
     play: IconPlay,
@@ -37,6 +38,7 @@
     retry: IconRetry,
     disc: IconDisc,
     error: IconError,
+    help: IconHelp,
   };
 
   export type IconName = keyof typeof icons;
