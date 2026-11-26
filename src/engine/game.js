@@ -7,7 +7,8 @@ import { buildMelodyChart, convertClassicToMelody, evaluateMelodyFrame, MELODY_P
 import { Renderer } from './render.js';
 import { MelodyRenderer } from './melody-render.js';
 import { isPhoneCameraSupported, probePhoneCamera } from './phone-stream.js';
-import { createGameplayAnalyzer } from './visualizer.js';
+import { createHeadlessAnalyzer } from './visualizer.ts';
+import { gameplayViz, GAMEPLAY_STYLE, palette } from '../theme/vis.ts';
 
 const getJSON = async (url) => (await fetch(url, { cache: 'no-cache' })).json(); // songs are user-editable mods
 
@@ -229,7 +230,16 @@ async function launch({ songId, diff, mode = 'melody', speed = 1, latency = 60, 
     src = actx.createBufferSource();
     src.buffer = buffer;
     src.connect(actx.destination);
-    audioViz = createGameplayAnalyzer(actx, src);
+    audioViz = {
+      ...createHeadlessAnalyzer({ audioCtx: actx, source: src }, gameplayViz),
+      style: {
+        colorLow: palette.low,
+        colorMid: palette.mid,
+        colorHigh: palette.high,
+        alpha: GAMEPLAY_STYLE.alpha,
+        heightFrac: GAMEPLAY_STYLE.heightFrac,
+      },
+    };
     src.start(startAt);
   }
 
@@ -258,8 +268,8 @@ const songTime = () => actx.currentTime - run.startAt;
 export const multiplier = (combo) => Math.min(4, 1 + Math.floor(combo / 10)); // x1..x4 like classic rhythm games
 
 function stopGame(quit) {
-  try { run.audioViz?.destroy(); } catch {}
-  try { run.src?.stop(); } catch {}
+  try { run.audioViz?.destroy(); } catch { }
+  try { run.src?.stop(); } catch { }
   const c = run.counts, judged = c.perfect + c.great + c.good + c.miss || 1;
   const accuracy = (c.perfect * 100 + c.great * 70 + c.good * 40) / judged;
   const failed = run.health <= 0;

@@ -1,9 +1,8 @@
-<script>
+<script lang="ts">
   import { onMount } from "svelte";
   import { app } from "./stores/app.svelte.js";
   import { initGameEngine } from "./engine/game.js";
   import { audioEngine } from "./engine/audio.ts";
-  import { vizManager } from "./engine/visualizer.js";
 
   import BentoGridBackground from "./components/layout/BentoGridBackground.svelte";
   import PrepareOverlay from "./components/layout/PrepareOverlay.svelte";
@@ -15,15 +14,13 @@
   import SettingsScreen from "./components/screens/SettingsScreen.svelte";
   import ResultsScreen from "./components/screens/ResultsScreen.svelte";
 
-  let camVideo = $state(null);
-  let gameCanvas = $state(null);
+  let camVideo: null | HTMLVideoElement = $state(null);
+  let gameCanvas: null | HTMLCanvasElement = $state(null);
   let unlocked = false;
 
   onMount(() => {
     initGameEngine(gameCanvas, camVideo);
     app.boot();
-    window.reloadVisualizerTheme = () => vizManager.reloadTheme();
-    window.__rhVizDiag = () => vizManager.getDiagnostics();
   });
 
   function handleFirstGesture() {
@@ -32,7 +29,7 @@
     app.unlockAudio();
   }
 
-  function handleKeydown(e) {
+  function handleKeydown(e: KeyboardEvent) {
     handleFirstGesture();
 
     if (app.isGameRunning) {
@@ -138,10 +135,10 @@
     {:else if app.screen === "main"}
       <MainMenuScreen
         focusIdx={app.mainMenuFocusIdx}
-        onfocus={(idx) => {
+        onfocus={(idx: number) => {
           app.mainMenuFocusIdx = idx;
         }}
-        onnavigate={(target) => app.showScreen(target, "confirm")}
+        onnavigate={(target: any) => app.showScreen(target, "confirm")}
         onquit={() => {
           audioEngine.playSfx("back");
           window.close();

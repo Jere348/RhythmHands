@@ -1,16 +1,25 @@
-<script>
-  import Icon from '../ui/Icon.svelte';
-  import Button from '../ui/Button.svelte';
-  import PillGroup from '../ui/PillGroup.svelte';
-  import AudioVisualizer from '../ui/AudioVisualizer.svelte';
-  import { diffLabel, diffLevel } from '../../stores/app.svelte.js';
+<script lang="ts">
+  import Icon from "../ui/Icon.svelte";
+  import Button from "../ui/Button.svelte";
+  import PillGroup from "../ui/PillGroup.svelte";
+  import BasicVisualizer from "../ui/BasicVisualizer.svelte";
+  import { diffLabel, diffLevel } from "../../stores/app.svelte.js";
+
+  import { audioEngine } from "../../engine/audio.ts";
+  import { previewViz, VIZ_AUDIO_GAIN } from "../../theme/vis.ts";
+
+  function getSource() {
+    const binding = audioEngine.getVisualizerSource();
+    if (binding) audioEngine.setVisualizerGain(VIZ_AUDIO_GAIN);
+    return binding;
+  }
 
   let {
     song = null,
-    coverUrl = '',
+    coverUrl = "",
     diffs = [],
-    selectedMode = 'melody',
-    selectedDiff = 'normal',
+    selectedMode = "melody",
+    selectedDiff = "normal",
     bestRecord = null,
     active = true,
     onmode = () => {},
@@ -25,8 +34,8 @@
   });
 
   const modeOptions = [
-    { value: 'melody', label: '2 DEDOS', icon: 'melody' },
-    { value: 'classic', label: 'CLÁSICO', icon: 'lanes' },
+    { value: "melody", label: "2 DEDOS", icon: "melody" },
+    { value: "classic", label: "CLÁSICO", icon: "lanes" },
   ];
 
   let diffOptions = $derived(
@@ -46,32 +55,52 @@
           id="detail-cover-img"
           class="detail-cover-img"
           src={coverUrl}
-          alt={song?.title || 'Portada'}
-          onerror={() => { coverFailed = true; }}
+          alt={song?.title || "Portada"}
+          onerror={() => {
+            coverFailed = true;
+          }}
         />
       {:else}
         <div class="detail-cover-fallback">
           <div class="disc-spin"><Icon name="disc" size={44} /></div>
-          <span class="fallback-title">{(song?.title || song?.id || 'TRACK').toUpperCase()}</span>
+          <span class="fallback-title"
+            >{(song?.title || song?.id || "TRACK").toUpperCase()}</span
+          >
         </div>
       {/if}
     </div>
 
     <div class="hero-meta">
-      <h3 id="detail-title" class="detail-song-title">{song ? (song.title || song.id) : 'Cargando…'}</h3>
+      <h3 id="detail-title" class="detail-song-title">
+        {song ? song.title || song.id : "Cargando…"}
+      </h3>
       <div class="hero-subline">
-        <span class="detail-song-artist">{song?.artist || '—'}</span>
+        <span class="detail-song-artist">{song?.artist || "—"}</span>
         <span class="dot-sep">·</span>
         <span class="bpm-tag">{song?.bpm || 120} BPM</span>
       </div>
 
-      <AudioVisualizer id="preview-eq" variant="preview" {active} />
+      <BasicVisualizer
+        source={getSource}
+        analysis={previewViz}
+        appearance={previewViz}
+        {active}
+        width="100%"
+        maxWidth={360}
+        height={70}
+        minSize={10}
+        style="margin-top: 4px; position: relative; overflow: hidden;"
+      />
 
       {#if bestRecord}
         <div id="record-strip" class="record-strip">
-          <span class="record-rank-badge">{bestRecord.rank || '—'}</span>
-          <span class="record-score">{Number(bestRecord.score || 0).toLocaleString('es-ES')}</span>
-          <span class="record-acc">{Number(bestRecord.accuracy || 0).toFixed(1)}%</span>
+          <span class="record-rank-badge">{bestRecord.rank || "—"}</span>
+          <span class="record-score"
+            >{Number(bestRecord.score || 0).toLocaleString("es-ES")}</span
+          >
+          <span class="record-acc"
+            >{Number(bestRecord.accuracy || 0).toFixed(1)}%</span
+          >
         </div>
       {/if}
     </div>
@@ -131,7 +160,9 @@
     overflow: hidden;
     flex-shrink: 0;
     background: var(--surface-dark);
-    box-shadow: 0 24px 55px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--line);
+    box-shadow:
+      0 24px 55px rgba(0, 0, 0, 0.65),
+      0 0 0 1px var(--line);
     transition: transform 0.35s var(--ease-spring);
   }
 
@@ -162,7 +193,9 @@
   }
 
   @keyframes spinDisc {
-    to { transform: rotate(360deg); }
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   .fallback-title {
@@ -196,8 +229,15 @@
     color: var(--muted);
   }
 
-  .dot-sep { opacity: 0.4; }
-  .bpm-tag { font-family: var(--font-mono); font-size: 0.85rem; font-weight: 700; color: var(--gold); }
+  .dot-sep {
+    opacity: 0.4;
+  }
+  .bpm-tag {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--gold);
+  }
 
   .record-strip {
     margin-top: 2px;
@@ -222,8 +262,15 @@
     color: var(--gold);
   }
 
-  .record-score { font-size: 1rem; font-weight: 700; color: var(--text); }
-  .record-acc   { font-size: 0.84rem; color: var(--cyan); }
+  .record-score {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .record-acc {
+    font-size: 0.84rem;
+    color: var(--cyan);
+  }
 
   .hero-controls {
     display: flex;
@@ -233,6 +280,9 @@
   }
 
   @media (max-width: 940px) {
-    .hero-top { flex-direction: column; align-items: flex-start; }
+    .hero-top {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 </style>

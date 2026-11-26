@@ -80,7 +80,12 @@
   class="screen"
   aria-label="Menú principal"
 >
-  <RadialVisualizer {focusAngle} beat={beatVal} beatStrong={beatStrongVal} />
+  <RadialVisualizer
+    {focusAngle}
+    beat={beatVal}
+    beatStrong={beatStrongVal}
+    color="#c8a8ff"
+  />
 
   <div class="main-brand">
     <img

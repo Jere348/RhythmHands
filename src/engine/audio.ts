@@ -2,6 +2,11 @@ import { createRealtimeBpmAnalyzer, type BpmAnalyzer } from 'realtime-bpm-analyz
 
 const STORAGE_AUDIO = 'rh-audio';
 const BGM_BASE_PATH = 'assets/audio/backgroundMusic';
+const DEFAULT_MASTER_GAIN = 0.85;
+const DEFAULT_MUSIC_VOLUME = 1;
+const DEFAULT_SFX_VOLUME = 0.9;
+const BGM_ACTIVE_LEVEL = 0.42;
+const PREVIEW_ACTIVE_LEVEL = 0.68;
 
 const BGM_TRACKS: readonly string[] = [
     'batchbug-better-day.mp3',
@@ -91,6 +96,18 @@ export interface BeatState {
     fallbackBeats: number;
 }
 
+interface StoredAudioSettings {
+    muted?: boolean;
+    musicVolume?: number;
+    sfxVolume?: number;
+}
+
+function clamp01(value: unknown, fallback: number): number {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return fallback;
+    return Math.max(0, Math.min(1, num));
+}
+
 function errorMessage(err: unknown): string {
     return err instanceof Error ? err.message : String(err);
 }
@@ -98,14 +115,17 @@ function errorMessage(err: unknown): string {
 class AudioEngine {
     ctx: AudioContext | null = null;
     masterGain: GainNode | null = null;
+    musicGain: GainNode | null = null;
     bgmGain: GainNode | null = null;
-    sfxGain: GainNode | null = null;
     previewGain: GainNode | null = null;
+    sfxGain: GainNode | null = null;
     vizGain: GainNode | null = null;
     analyser: AnalyserNode | null = null;
 
     vizBoostGain = 1.6;
     muted: boolean;
+    musicVolume: number;
+    sfxVolume: number;
 
     bgmTracks: string[] = [];
     failedBgmUrls = new Set<string>();
@@ -144,26 +164,65 @@ class AudioEngine {
     lastBeatUpdateTime = 0;
 
     constructor(bgmTracks: readonly string[] = BGM_TRACKS) {
-        this.muted = this.loadMuted();
+        const saved = this.loadSettings();
+        this.muted = saved.muted;
+        this.musicVolume = saved.musicVolume;
+        this.sfxVolume = saved.sfxVolume;
         this.setBgmTracks(bgmTracks);
     }
 
-    loadMuted(): boolean {
+    private loadSettings(): { muted: boolean; musicVolume: number; sfxVolume: number } {
         try {
-            return JSON.parse(localStorage.getItem(STORAGE_AUDIO) || '{}').muted === true;
+            const raw = JSON.parse(localStorage.getItem(STORAGE_AUDIO) || '{}') as StoredAudioSettings;
+            return {
+                muted: raw.muted === true,
+                musicVolume: clamp01(raw.musicVolume, DEFAULT_MUSIC_VOLUME),
+                sfxVolume: clamp01(raw.sfxVolume, DEFAULT_SFX_VOLUME),
+            };
         } catch {
-            return false;
+            return {
+                muted: false,
+                musicVolume: DEFAULT_MUSIC_VOLUME,
+                sfxVolume: DEFAULT_SFX_VOLUME,
+            };
         }
     }
 
-    saveMuted(): void {
+    private saveSettings(): void {
         try {
-            localStorage.setItem(STORAGE_AUDIO, JSON.stringify({ muted: this.muted }));
+            const payload: StoredAudioSettings = {
+                muted: this.muted,
+                musicVolume: this.musicVolume,
+                sfxVolume: this.sfxVolume,
+            };
+            localStorage.setItem(STORAGE_AUDIO, JSON.stringify(payload));
         } catch { }
     }
 
     isMuted(): boolean {
         return this.muted;
+    }
+
+    getMusicVolume(): number {
+        return this.musicVolume;
+    }
+
+    getSfxVolume(): number {
+        return this.sfxVolume;
+    }
+
+    setMusicVolume(volume: number): number {
+        this.musicVolume = clamp01(volume, DEFAULT_MUSIC_VOLUME);
+        this.saveSettings();
+        this.setGainTarget(this.musicGain, this.musicVolume, 0.04);
+        return this.musicVolume;
+    }
+
+    setSfxVolume(volume: number): number {
+        this.sfxVolume = clamp01(volume, DEFAULT_SFX_VOLUME);
+        this.saveSettings();
+        this.setGainTarget(this.sfxGain, this.sfxVolume, 0.04);
+        return this.sfxVolume;
     }
 
     normalizeBgmUrl(entry: string | null | undefined): string | null {
@@ -208,15 +267,12 @@ class AudioEngine {
             if (!AudioCtx) return null;
 
             this.ctx = new AudioCtx();
+
             this.masterGain = this.ctx.createGain();
-            this.masterGain.gain.value = this.muted ? 0 : 0.85;
+            this.masterGain.gain.value = this.muted ? 0 : DEFAULT_MASTER_GAIN;
 
-            this.analyser = this.ctx.createAnalyser();
-            this.analyser.fftSize = 2048;
-            this.analyser.smoothingTimeConstant = 0.75;
-
-            this.vizGain = this.ctx.createGain();
-            this.vizGain.gain.value = this.muted ? 0 : this.vizBoostGain;
+            this.musicGain = this.ctx.createGain();
+            this.musicGain.gain.value = this.musicVolume;
 
             this.bgmGain = this.ctx.createGain();
             this.bgmGain.gain.value = 0;
@@ -225,23 +281,32 @@ class AudioEngine {
             this.previewGain.gain.value = 0;
 
             this.sfxGain = this.ctx.createGain();
-            this.sfxGain.gain.value = 0.9;
+            this.sfxGain.gain.value = this.sfxVolume;
 
-            this.bgmGain.connect(this.analyser);
-            this.previewGain.connect(this.analyser);
-            this.analyser.connect(this.masterGain);
-            this.sfxGain.connect(this.masterGain);
-            this.masterGain.connect(this.ctx.destination);
+            this.analyser = this.ctx.createAnalyser();
+            this.analyser.fftSize = 2048;
+            this.analyser.smoothingTimeConstant = 0.75;
 
-            this.bgmGain.connect(this.vizGain);
-            this.previewGain.connect(this.vizGain);
+            this.vizGain = this.ctx.createGain();
+            this.vizGain.gain.value = this.muted ? 0 : this.vizBoostGain;
 
             this.beatAnalyser = this.ctx.createAnalyser();
             this.beatAnalyser.fftSize = 1024;
             this.beatAnalyser.smoothingTimeConstant = 0;
             this.beatData = new Float32Array(this.beatAnalyser.frequencyBinCount);
-            this.bgmGain.connect(this.beatAnalyser);
-            this.previewGain.connect(this.beatAnalyser);
+
+            this.bgmGain.connect(this.musicGain);
+            this.previewGain.connect(this.musicGain);
+            this.musicGain.connect(this.analyser);
+            this.musicGain.connect(this.beatAnalyser);
+            this.musicGain.connect(this.vizGain);
+            this.musicGain.connect(this.masterGain);
+
+            // SFX routing (isolated from analyser, beatAnalyser, and vizGain)
+            this.sfxGain.connect(this.masterGain);
+
+            // Output
+            this.masterGain.connect(this.ctx.destination);
 
             void this.initBpmAnalyzer(this.ctx);
         }
@@ -259,14 +324,13 @@ class AudioEngine {
         this.bpmAnalyzerInitPromise = (async () => {
             try {
                 const analyzer = await createRealtimeBpmAnalyzer(ctx);
-                const { bgmGain, previewGain } = this;
-                if (this.ctx !== ctx || !bgmGain || !previewGain) {
+                const { musicGain } = this;
+                if (this.ctx !== ctx || !musicGain) {
                     analyzer.stop();
                     return null;
                 }
 
-                bgmGain.connect(analyzer.input);
-                previewGain.connect(analyzer.input);
+                musicGain.connect(analyzer.input);
 
                 analyzer.on('reading', (reading) => {
                     if (typeof reading?.bpm === 'number') this.bpm = reading.bpm;
@@ -280,7 +344,7 @@ class AudioEngine {
                 });
 
                 analyzer.on('kick', (kick) => {
-                    const hasMusic = !this.muted && Boolean(this.bgmSource || this.previewActive);
+                    const hasMusic = !this.muted && this.musicVolume > 0 && Boolean(this.bgmSource || this.previewActive);
                     if (!hasMusic) return;
                     const now = performance.now();
                     this.lastKickTime = now;
@@ -324,8 +388,8 @@ class AudioEngine {
 
     setMuted(muted: boolean): boolean {
         this.muted = Boolean(muted);
-        this.saveMuted();
-        this.setGainTarget(this.masterGain, this.muted ? 0 : 0.85, 0.04);
+        this.saveSettings();
+        this.setGainTarget(this.masterGain, this.muted ? 0 : DEFAULT_MASTER_GAIN, 0.04);
         this.setGainTarget(this.vizGain, this.muted ? 0 : this.vizBoostGain, 0.04);
         return this.muted;
     }
@@ -452,7 +516,7 @@ class AudioEngine {
                 const now = ctx.currentTime;
                 bgmGain.gain.cancelScheduledValues(now);
                 bgmGain.gain.setValueAtTime(0.001, now);
-                bgmGain.gain.setTargetAtTime(0.42, now, 0.25);
+                bgmGain.gain.setTargetAtTime(BGM_ACTIVE_LEVEL, now, 0.25);
             }
 
             source.start();
@@ -474,7 +538,7 @@ class AudioEngine {
         if (!ctx) return;
 
         if (!this.previewActive) {
-            this.setGainTarget(this.bgmGain, 0.42, 0.25);
+            this.setGainTarget(this.bgmGain, BGM_ACTIVE_LEVEL, 0.25);
         }
         if (!this.bgmSource) {
             void this.playRandomBgmTrack(++this.bgmPlaySeq);
@@ -547,7 +611,7 @@ class AudioEngine {
             const now = ctx.currentTime;
             previewGain.gain.cancelScheduledValues(now);
             previewGain.gain.setValueAtTime(0.001, now);
-            previewGain.gain.linearRampToValueAtTime(0.68, now + 0.45);
+            previewGain.gain.linearRampToValueAtTime(PREVIEW_ACTIVE_LEVEL, now + 0.45);
 
             node.start(now, safeStart);
             this.previewSource = node;
@@ -574,7 +638,7 @@ class AudioEngine {
 
         if (restoreBgm && this.bgmWanted) {
             if (!this.bgmSource) this.startMenuBgm();
-            else this.fadeBgmTo(0.42, 0.28);
+            else this.fadeBgmTo(BGM_ACTIVE_LEVEL, 0.28);
         }
     }
 
@@ -599,7 +663,7 @@ class AudioEngine {
         try {
             const ctx = this.ensureContext();
             const sfxGain = this.sfxGain;
-            if (!ctx || !sfxGain || this.muted) return;
+            if (!ctx || !sfxGain || this.muted || this.sfxVolume <= 0) return;
             const now = ctx.currentTime;
 
             for (const note of spec.notes) {
@@ -633,8 +697,8 @@ class AudioEngine {
     }
 
     getSpectrum(outArray: Uint8Array<ArrayBuffer>): boolean {
-        const hasAudio = Boolean(this.bgmSource || this.previewActive);
-        if (!this.analyser || this.muted || !hasAudio) {
+        const hasMusic = Boolean(this.bgmSource || this.previewActive);
+        if (!this.analyser || this.muted || this.musicVolume <= 0 || !hasMusic) {
             outArray.fill(0);
             return false;
         }
@@ -667,7 +731,7 @@ class AudioEngine {
     }
 
     detectBeat(now: number, dt: number): void {
-        const hasMusic = !this.muted && Boolean(this.bgmSource || this.previewActive);
+        const hasMusic = !this.muted && this.musicVolume > 0 && Boolean(this.bgmSource || this.previewActive);
         const ctx = this.ctx;
         const analyser = this.beatAnalyser;
         const data = this.beatData;

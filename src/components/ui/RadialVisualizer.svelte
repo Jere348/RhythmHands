@@ -1,47 +1,59 @@
-<script>
+<script lang="ts">
   import { onMount } from "svelte";
   import { audioEngine } from "../../engine/audio.ts";
-  import { createRadialAnalyzer } from "../../engine/visualizer.js";
+  import { createHeadlessAnalyzer } from "../../engine/visualizer.ts";
+  import { radialViz, palette, VIZ_AUDIO_GAIN } from "../../theme/vis.ts";
 
   let {
     focusAngle = 45,
     beat = 0,
     beatStrong = 0,
+
+    // Drawing geometry (px)
+    inner = 190,
+    bar = 340,
+    block = 14,
+    gap = 4,
+
+    // Reach / emphasis
+    alpha = 0.5,
+    focusGain = 1.7,
+    idleGain = 0.55,
+    focusSpread = 16,
     barReachScale = 1.7,
     selectedBoost = 1.35,
-    color = "#c8a8ff",
+
+    color = palette.radial,
+
+    // Analyzer feed
+    gain = radialViz.inputGain,
+    boost = radialViz.linearBoost,
+    audioGain = VIZ_AUDIO_GAIN,
   } = $props();
 
-  let canvas = $state(null);
+  let canvas: HTMLCanvasElement | null = $state(null);
 
   onMount(() => {
-    const viz = createRadialAnalyzer(audioEngine);
-    if (!viz || !canvas) return;
+    const binding = audioEngine.getVisualizerSource();
+    if (!binding || !canvas) return;
 
-    let {
-      radialInner,
-      radialBar,
-      radialBlock,
-      radialGap,
-      radialColor,
-      radialAlpha,
-      radialFocusGain,
-      radialIdleGain,
-      radialFocusSpread,
-    } = viz.cfg;
-    radialColor = color;
+    audioEngine.setVisualizerGain(audioGain);
+    const viz = createHeadlessAnalyzer(binding, {
+      ...radialViz,
+      inputGain: gain,
+      linearBoost: boost,
+    });
 
-    const step = radialBlock + radialGap;
-    const baseMaxBlocks = Math.max(1, Math.floor(radialBar / step));
-    const peakGain = Math.max(1, radialFocusGain, radialIdleGain);
+    const step = block + gap;
+    const baseMaxBlocks = Math.max(1, Math.floor(bar / step));
+    const peakGain = Math.max(1, focusGain, idleGain);
     const maxReachScale =
       barReachScale * selectedBoost * Math.min(2.2, peakGain);
     const maxBlocks = Math.max(
       baseMaxBlocks,
       Math.ceil(baseMaxBlocks * maxReachScale),
     );
-    const maxBarSpan = maxBlocks * step;
-    const size = Math.ceil(radialInner + maxBarSpan + radialBlock + 32);
+    const size = Math.ceil(inner + maxBlocks * step + block + 32);
 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = size * dpr;
@@ -50,6 +62,8 @@
     canvas.style.height = `${size}px`;
 
     const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
     const arc = Math.PI / 2;
     let angle = focusAngle;
     let raf = 0;
@@ -67,47 +81,42 @@
       if (!n) return;
 
       const dTheta = arc / n;
-      ctx.fillStyle = radialColor;
+      ctx.fillStyle = color;
 
       for (let j = 0; j < n; j++) {
-        const bar = bars[j];
+        const b = bars[j];
         const deg = ((j + 0.5) / n) * 90;
         const delta = deg - angle;
-        const g = Math.exp(
-          -(delta * delta) / (2 * radialFocusSpread * radialFocusSpread),
-        );
+        const g = Math.exp(-(delta * delta) / (2 * focusSpread * focusSpread));
 
-        const focusMultiplier = 1 + (selectedBoost - 1) * g;
         const mul =
-          (radialIdleGain + (radialFocusGain - radialIdleGain) * g) *
+          (idleGain + (focusGain - idleGain) * g) *
           barReachScale *
-          focusMultiplier;
+          (1 + (selectedBoost - 1) * g);
 
-        const rawV = (bar.value?.[0] ?? 0) * mul;
-        const rawPeak = (bar.peak?.[0] ?? 0) * mul;
         const blocks = Math.min(
           maxBlocks,
-          Math.max(0, Math.round(rawV * baseMaxBlocks)),
+          Math.max(0, Math.round((b.value?.[0] ?? 0) * mul * baseMaxBlocks)),
         );
         const peakBlock = Math.min(
           maxBlocks,
-          Math.max(0, Math.round(rawPeak * baseMaxBlocks)),
+          Math.max(0, Math.round((b.peak?.[0] ?? 0) * mul * baseMaxBlocks)),
         );
-        const alpha = Math.min(1, radialAlpha + (0.98 - radialAlpha) * g);
+        const a = Math.min(1, alpha + (0.98 - alpha) * g);
 
         ctx.save();
         ctx.rotate(-(j + 0.5) * dTheta);
-        ctx.globalAlpha = alpha;
+        ctx.globalAlpha = a;
         for (let k = 0; k < blocks; k++) {
-          const r = radialInner + radialGap + k * step;
-          const w = (r + radialBlock / 2) * dTheta - radialGap;
-          ctx.fillRect(r, -w / 2, radialBlock, w);
+          const r = inner + gap + k * step;
+          const w = (r + block / 2) * dTheta - gap;
+          ctx.fillRect(r, -w / 2, block, w);
         }
         if (peakBlock > blocks) {
-          const r = radialInner + radialGap + (peakBlock - 1) * step;
-          const w = (r + radialBlock / 2) * dTheta - radialGap;
-          ctx.globalAlpha = Math.min(1, alpha * 0.75);
-          ctx.fillRect(r, -w / 2, radialBlock, w);
+          const r = inner + gap + (peakBlock - 1) * step;
+          const w = (r + block / 2) * dTheta - gap;
+          ctx.globalAlpha = Math.min(1, a * 0.75);
+          ctx.fillRect(r, -w / 2, block, w);
         }
         ctx.restore();
       }
