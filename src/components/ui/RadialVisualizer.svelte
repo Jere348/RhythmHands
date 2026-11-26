@@ -1,6 +1,6 @@
 <script>
   import { onMount } from "svelte";
-  import { studioAudio } from "../../engine/audio.js";
+  import { audioEngine } from "../../engine/audio.ts";
   import { createRadialAnalyzer } from "../../engine/visualizer.js";
 
   let {
@@ -15,7 +15,7 @@
   let canvas = $state(null);
 
   onMount(() => {
-    const viz = createRadialAnalyzer(studioAudio);
+    const viz = createRadialAnalyzer(audioEngine);
     if (!viz || !canvas) return;
 
     let {

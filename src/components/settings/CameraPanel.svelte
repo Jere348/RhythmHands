@@ -1,89 +1,108 @@
 <script>
-  import { onMount } from 'svelte';
-  import Button from '../ui/Button.svelte';
-  import PillGroup from '../ui/PillGroup.svelte';
-  import ToggleSwitch from '../ui/ToggleSwitch.svelte';
-  import { app } from '../../stores/app.svelte.js';
-  import { studioAudio } from '../../engine/audio.js';
+  import { onMount } from "svelte";
+  import Button from "../ui/Button.svelte";
+  import PillGroup from "../ui/PillGroup.svelte";
+  import ToggleSwitch from "../ui/ToggleSwitch.svelte";
+  import { app } from "../../stores/app.svelte.js";
+  import { audioEngine } from "../../engine/audio.ts";
 
   let previewVideoEl = $state(null);
   let liveStats = $state(null);
   let hasStream = $state(false);
 
   const sourceOptions = [
-    { value: 'webcam', label: 'Webcam', icon: 'cam-pc' },
-    { value: 'phone', label: 'Celular USB', icon: 'cam-phone' },
+    { value: "webcam", label: "Webcam", icon: "cam-pc" },
+    { value: "phone", label: "Celular USB", icon: "cam-phone" },
   ];
 
   function formatPhoneFacing(facing) {
-    if (facing === 'front') return 'Frontal';
-    if (facing === 'back') return 'Trasera';
-    return facing ? facing.toUpperCase() : 'Cámara';
+    if (facing === "front") return "Frontal";
+    if (facing === "back") return "Trasera";
+    return facing ? facing.toUpperCase() : "Cámara";
   }
 
-  let isPhone = $derived(app.settings.camera.source === 'phone');
+  let isPhone = $derived(app.settings.camera.source === "phone");
 
   let phoneCameraOptions = $derived.by(() => {
     const cams = app.phoneProbe?.cameras || [];
     if (cams.length) {
       return cams.map((c) => ({
         value: `id:${c.id}`,
-        label: `${formatPhoneFacing(c.facing)} #${c.id}${c.maxFps ? ` · ${c.maxFps} FPS` : ''}`,
+        label: `${formatPhoneFacing(c.facing)} #${c.id}${c.maxFps ? ` · ${c.maxFps} FPS` : ""}`,
       }));
     }
     return [
-      { value: 'facing:front', label: 'Frontal' },
-      { value: 'facing:back', label: 'Trasera' },
+      { value: "facing:front", label: "Frontal" },
+      { value: "facing:back", label: "Trasera" },
     ];
   });
 
   let phoneCameraValue = $derived.by(() => {
     const cams = app.phoneProbe?.cameras || [];
-    if (cams.length && app.settings.camera.phoneCameraId !== 'auto') {
+    if (cams.length && app.settings.camera.phoneCameraId !== "auto") {
       const match = `id:${app.settings.camera.phoneCameraId}`;
       if (phoneCameraOptions.some((o) => o.value === match)) return match;
     }
-    return app.settings.camera.phoneFacing === 'back' ? 'facing:back' : 'facing:front';
+    return app.settings.camera.phoneFacing === "back"
+      ? "facing:back"
+      : "facing:front";
   });
 
   let maxFpsLabel = $derived.by(() => {
-    if (!isPhone || !app.phoneProbe?.cameras?.length) return 'Máximo (60+)';
-    const activeCam = app.phoneProbe.cameras.find((c) => String(c.id) === String(app.settings.camera.phoneCameraId))
-      || app.phoneProbe.cameras.find((c) => c.facing === app.settings.camera.phoneFacing);
+    if (!isPhone || !app.phoneProbe?.cameras?.length) return "Máximo (60+)";
+    const activeCam =
+      app.phoneProbe.cameras.find(
+        (c) => String(c.id) === String(app.settings.camera.phoneCameraId),
+      ) ||
+      app.phoneProbe.cameras.find(
+        (c) => c.facing === app.settings.camera.phoneFacing,
+      );
     const maxFps = activeCam?.maxFps || 0;
-    return maxFps >= 60 ? `Máximo (${Math.min(maxFps, 120)}+)` : 'Máximo (60+)';
+    return maxFps >= 60 ? `Máximo (${Math.min(maxFps, 120)}+)` : "Máximo (60+)";
   });
 
   let badgeState = $derived.by(() => {
-    if (app.cameraStatus.state === 'error') return { text: 'OFF', cls: 'is-error' };
-    if (app.cameraStatus.state === 'loading' || !liveStats) return { text: 'SYNC', cls: '' };
-    const camFps = Math.round(liveStats.cameraFps || liveStats.requestedFps || 0);
-    return { text: camFps > 0 ? `${camFps} FPS` : 'OK', cls: camFps >= 58 ? 'is-high-fps' : '' };
+    if (app.cameraStatus.state === "error")
+      return { text: "OFF", cls: "is-error" };
+    if (app.cameraStatus.state === "loading" || !liveStats)
+      return { text: "SYNC", cls: "" };
+    const camFps = Math.round(
+      liveStats.cameraFps || liveStats.requestedFps || 0,
+    );
+    return {
+      text: camFps > 0 ? `${camFps} FPS` : "OK",
+      cls: camFps >= 58 ? "is-high-fps" : "",
+    };
   });
 
   let hudDevice = $derived.by(() => {
-    if (app.cameraStatus.state === 'error') return '—';
-    if (app.cameraStatus.state === 'loading' || !liveStats) return '';
-    return liveStats.deviceLabel || '';
+    if (app.cameraStatus.state === "error") return "—";
+    if (app.cameraStatus.state === "loading" || !liveStats) return "";
+    return liveStats.deviceLabel || "";
   });
 
   let hudMetrics = $derived.by(() => {
-    if (app.cameraStatus.state !== 'ready' || !liveStats) return '';
-    const resText = liveStats.width && liveStats.height ? `${liveStats.width}x${liveStats.height}` : '';
+    if (app.cameraStatus.state !== "ready" || !liveStats) return "";
+    const resText =
+      liveStats.width && liveStats.height
+        ? `${liveStats.width}x${liveStats.height}`
+        : "";
     const handFps = Math.round(liveStats.fps || 0);
-    return [resText, handFps ? `${handFps} FPS` : '', liveStats.delegate].filter(Boolean).join(' · ');
+    return [resText, handFps ? `${handFps} FPS` : "", liveStats.delegate]
+      .filter(Boolean)
+      .join(" · ");
   });
 
   let placeholderText = $derived(
-    app.cameraStatus.state === 'loading'
-      ? 'Conectando…'
-      : (app.cameraStatus.message || 'Sin señal'),
+    app.cameraStatus.state === "loading"
+      ? "Conectando…"
+      : app.cameraStatus.message || "Sin señal",
   );
 
   function syncPreview() {
     const stream = app.getStream();
     liveStats = app.getStats();
-    if (stream && app.cameraStatus.state === 'ready') {
+    if (stream && app.cameraStatus.state === "ready") {
       hasStream = true;
       if (previewVideoEl && previewVideoEl.srcObject !== stream) {
         previewVideoEl.srcObject = stream;
@@ -114,39 +133,43 @@
   });
 
   function handleWebcamChange(e) {
-    studioAudio.playSfx('switch');
+    audioEngine.playSfx("switch");
     app.settings.camera.deviceId = e.currentTarget.value;
-    if (app.settings.camera.source === 'webcam') app.applyCameraConfig();
+    if (app.settings.camera.source === "webcam") app.applyCameraConfig();
     else app.saveSettings();
   }
 
   function handlePhoneCameraChange(e) {
-    studioAudio.playSfx('switch');
-    const val = e.currentTarget.value || '';
-    if (val.startsWith('id:')) {
+    audioEngine.playSfx("switch");
+    const val = e.currentTarget.value || "";
+    if (val.startsWith("id:")) {
       const id = val.slice(3);
       app.settings.camera.phoneCameraId = id;
       const found = app.phoneProbe?.cameras?.find((c) => String(c.id) === id);
-      if (found) app.settings.camera.phoneFacing = found.facing === 'back' ? 'back' : 'front';
-    } else if (val.startsWith('facing:')) {
-      app.settings.camera.phoneCameraId = 'auto';
-      app.settings.camera.phoneFacing = val.slice(7) === 'back' ? 'back' : 'front';
+      if (found)
+        app.settings.camera.phoneFacing =
+          found.facing === "back" ? "back" : "front";
+    } else if (val.startsWith("facing:")) {
+      app.settings.camera.phoneCameraId = "auto";
+      app.settings.camera.phoneFacing =
+        val.slice(7) === "back" ? "back" : "front";
     }
-    if (app.settings.camera.source === 'phone') app.applyCameraConfig();
+    if (app.settings.camera.source === "phone") app.applyCameraConfig();
     else app.saveSettings();
   }
 
   function handleRotationChange(e) {
-    studioAudio.playSfx('switch');
+    audioEngine.playSfx("switch");
     app.settings.camera.rotation = Number(e.currentTarget.value) || 0;
-    if (app.settings.camera.source === 'phone') app.applyCameraConfig();
+    if (app.settings.camera.source === "phone") app.applyCameraConfig();
     else app.saveSettings();
   }
 
   function handleFpsChange(e) {
-    studioAudio.playSfx('switch');
+    audioEngine.playSfx("switch");
     const val = e.currentTarget.value;
-    app.settings.camera.targetFps = val === 'max' ? 'max' : Number(val) || 'max';
+    app.settings.camera.targetFps =
+      val === "max" ? "max" : Number(val) || "max";
     app.applyCameraConfig();
   }
 </script>
@@ -154,7 +177,9 @@
 <div class="settings-col">
   <div class="col-head">
     <span class="col-title">CÁMARA</span>
-    <span id="cam-live-badge" class="cam-live-badge {badgeState.cls}">{badgeState.text}</span>
+    <span id="cam-live-badge" class="cam-live-badge {badgeState.cls}"
+      >{badgeState.text}</span
+    >
   </div>
 
   <PillGroup
@@ -211,7 +236,10 @@
             icon="refresh"
             iconSize={15}
             ariaLabel="Actualizar"
-            onclick={() => { studioAudio.playSfx('tick'); app.refreshWebcams().catch(() => {}); }}
+            onclick={() => {
+              audioEngine.playSfx("tick");
+              app.refreshWebcams().catch(() => {});
+            }}
           />
         </div>
       </div>
@@ -225,7 +253,10 @@
           variant="mini"
           icon="refresh"
           iconSize={14}
-          onclick={() => { studioAudio.playSfx('tick'); app.refreshPhoneProbe({ autoConnect: true }); }}
+          onclick={() => {
+            audioEngine.playSfx("tick");
+            app.refreshPhoneProbe({ autoConnect: true });
+          }}
         >
           Detectar
         </Button>
@@ -266,7 +297,9 @@
         id="set-phone-torch"
         checked={app.settings.camera.phoneTorch !== false}
         icon="torch"
-        label={app.settings.camera.phoneTorch !== false ? 'Linterna trasera' : 'Linterna apagada'}
+        label={app.settings.camera.phoneTorch !== false
+          ? "Linterna trasera"
+          : "Linterna apagada"}
         onchange={(checked) => app.setPhoneTorch(checked)}
       />
     </div>
@@ -278,7 +311,7 @@
       <select
         id="set-cam-fps"
         class="studio-select"
-        value={String(app.settings.camera.targetFps ?? 'max')}
+        value={String(app.settings.camera.targetFps ?? "max")}
         onchange={handleFpsChange}
       >
         <option value="max">{maxFpsLabel}</option>
@@ -294,7 +327,7 @@
       <ToggleSwitch
         id="set-cam-mirror"
         checked={app.settings.camera.mirror !== false}
-        label={app.settings.camera.mirror !== false ? 'Sí' : 'No'}
+        label={app.settings.camera.mirror !== false ? "Sí" : "No"}
         onchange={(checked) => app.setMirror(checked)}
       />
     </div>
@@ -336,8 +369,14 @@
     background: var(--cyan-soft);
     color: var(--cyan);
   }
-  .cam-live-badge.is-high-fps { background: var(--emerald-soft); color: var(--emerald); }
-  .cam-live-badge.is-error    { background: var(--crimson-soft); color: var(--danger-text); }
+  .cam-live-badge.is-high-fps {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+  }
+  .cam-live-badge.is-error {
+    background: var(--crimson-soft);
+    color: var(--danger-text);
+  }
 
   .cam-preview-box {
     position: relative;
@@ -350,8 +389,15 @@
     border: 1px solid var(--line);
   }
 
-  .cam-preview-video { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .cam-preview-video.is-mirrored { transform: scaleX(-1); }
+  .cam-preview-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .cam-preview-video.is-mirrored {
+    transform: scaleX(-1);
+  }
 
   .cam-preview-placeholder {
     position: absolute;
@@ -367,7 +413,9 @@
 
   .cam-preview-hud {
     position: absolute;
-    left: 0; right: 0; bottom: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
     display: flex;
     justify-content: space-between;
     padding: 6px 10px;
@@ -377,8 +425,16 @@
     color: var(--text);
   }
 
-  .cam-subpanel { display: flex; flex-direction: column; gap: 10px; }
-  .cam-field { display: flex; flex-direction: column; gap: 5px; }
+  .cam-subpanel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .cam-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
   .cam-label {
     font-family: var(--font-mono);
     font-size: 0.7rem;
@@ -387,8 +443,16 @@
     text-transform: uppercase;
     color: var(--muted);
   }
-  .cam-inline-row { display: flex; align-items: center; gap: 8px; }
-  .cam-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cam-inline-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .cam-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
 
   .studio-select {
     width: 100%;
@@ -402,8 +466,13 @@
     font-weight: 600;
     cursor: pointer;
   }
-  .studio-select:hover { border-color: var(--cyan); }
-  .studio-select option { background: var(--surface-dark); color: var(--text); }
+  .studio-select:hover {
+    border-color: var(--cyan);
+  }
+  .studio-select option {
+    background: var(--surface-dark);
+    color: var(--text);
+  }
 
   .phone-status-box {
     display: flex;
@@ -416,9 +485,24 @@
     border: 1px solid var(--line);
     font-size: 0.78rem;
   }
-  .phone-status-box.state-ready   { border-color: rgba(46, 230, 168, 0.45); color: var(--ready-text); }
-  .phone-status-box.state-loading { border-color: var(--gold-border); color: var(--gold); }
-  .phone-status-box.state-warn    { border-color: var(--gold-border); color: var(--warn-text); }
-  .phone-status-box.state-error   { border-color: rgba(255, 46, 85, 0.55); color: var(--danger-text); }
-  .phone-status-text { flex: 1; min-width: 0; }
+  .phone-status-box.state-ready {
+    border-color: rgba(46, 230, 168, 0.45);
+    color: var(--ready-text);
+  }
+  .phone-status-box.state-loading {
+    border-color: var(--gold-border);
+    color: var(--gold);
+  }
+  .phone-status-box.state-warn {
+    border-color: var(--gold-border);
+    color: var(--warn-text);
+  }
+  .phone-status-box.state-error {
+    border-color: rgba(255, 46, 85, 0.55);
+    color: var(--danger-text);
+  }
+  .phone-status-text {
+    flex: 1;
+    min-width: 0;
+  }
 </style>

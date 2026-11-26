@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import Icon from "../ui/Icon.svelte";
   import RadialVisualizer from "../ui/RadialVisualizer.svelte";
-  import { studioAudio } from "../../engine/audio.js";
+  import { audioEngine } from "../../engine/audio.ts";
 
   let {
     focusIdx = 0,
@@ -45,7 +45,7 @@
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
 
-      const { pulse } = studioAudio.updateBeat(now, 1.2, dt);
+      const { pulse } = audioEngine.updateBeat(now, 1.2, dt);
       const strong = pulse * pulse;
       beatVal = pulse;
       beatStrongVal = strong;
@@ -102,7 +102,7 @@
         onmouseenter={() => {
           if (focusIdx !== idx) {
             onfocus(idx);
-            studioAudio.playSfx("tick");
+            audioEngine.playSfx("tick");
           }
         }}
       >
@@ -196,7 +196,6 @@
     font-family: var(--font-display);
     font-size: calc(var(--main-item-size, 1.45rem) * var(--menu-scale));
     font-weight: 800;
-    letter-spacing: 0.12em;
     white-space: nowrap;
     cursor: pointer;
     text-shadow:

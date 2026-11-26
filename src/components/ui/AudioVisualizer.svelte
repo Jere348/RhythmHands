@@ -1,6 +1,6 @@
 <script>
   import { onMount } from "svelte";
-  import { studioAudio } from "../../engine/audio.js";
+  import { audioEngine } from "../../engine/audio.ts";
   import { vizManager } from "../../engine/visualizer.js";
 
   let {
@@ -15,12 +15,12 @@
 
   onMount(() => {
     if (variant === "horizon") {
-      vizManager.ensureBg(containerEl, studioAudio);
-      vizManager.setScreen(screen, { studioAudio });
+      vizManager.ensureBg(containerEl, audioEngine);
+      vizManager.setScreen(screen, { audioEngine });
     } else if (variant === "preview") {
       requestAnimationFrame(() => {
         if (!containerEl) return;
-        const pv = vizManager.ensurePreview(containerEl, studioAudio);
+        const pv = vizManager.ensurePreview(containerEl, audioEngine);
         if (pv && active && !pv.isOn) pv.start();
       });
     }
@@ -45,14 +45,14 @@
     if (!containerEl) return;
 
     if (variant === "horizon") {
-      vizManager.ensureBg(containerEl, studioAudio);
-      vizManager.setScreen(scr, { studioAudio });
+      vizManager.ensureBg(containerEl, audioEngine);
+      vizManager.setScreen(scr, { audioEngine });
       vizManager.setGameRunning(!isActive);
     } else if (variant === "preview") {
       if (isActive) {
         requestAnimationFrame(() => {
           if (!containerEl) return;
-          const pv = vizManager.ensurePreview(containerEl, studioAudio);
+          const pv = vizManager.ensurePreview(containerEl, audioEngine);
           if (pv && !pv.isOn) pv.start();
         });
       } else if (

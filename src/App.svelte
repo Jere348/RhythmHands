@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { app } from "./stores/app.svelte.js";
   import { initGameEngine } from "./engine/game.js";
-  import { studioAudio } from "./engine/audio.js";
+  import { audioEngine } from "./engine/audio.ts";
   import { vizManager } from "./engine/visualizer.js";
 
   import BentoGridBackground from "./components/layout/BentoGridBackground.svelte";
@@ -51,18 +51,18 @@
     if (app.screen === "main") {
       if (e.key === "ArrowDown" || e.key === "ArrowRight") {
         e.preventDefault();
-        studioAudio.playSfx("tick");
+        audioEngine.playSfx("tick");
         app.mainMenuFocusIdx = (app.mainMenuFocusIdx + 1) % 4;
       } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
         e.preventDefault();
-        studioAudio.playSfx("tick");
+        audioEngine.playSfx("tick");
         app.mainMenuFocusIdx = (app.mainMenuFocusIdx + 3) % 4;
       } else if (e.key === "Enter") {
         e.preventDefault();
         const actions = ["songs", "howto", "settings", "quit"];
         const chosen = actions[app.mainMenuFocusIdx];
         if (chosen === "quit") {
-          studioAudio.playSfx("back");
+          audioEngine.playSfx("back");
           window.close();
         } else if (chosen) {
           app.showScreen(chosen, "confirm");
@@ -143,7 +143,7 @@
         }}
         onnavigate={(target) => app.showScreen(target, "confirm")}
         onquit={() => {
-          studioAudio.playSfx("back");
+          audioEngine.playSfx("back");
           window.close();
         }}
       />

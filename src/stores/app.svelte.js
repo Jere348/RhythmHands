@@ -13,7 +13,7 @@ import {
   getCameraStream,
   getCameraStats,
 } from '../engine/game.js';
-import { studioAudio } from '../engine/audio.js';
+import { audioEngine } from '../engine/audio.ts';
 
 const STORAGE_SETTINGS = 'rh-settings';
 const STORAGE_BEST = 'rh-best';
@@ -121,7 +121,7 @@ class AppStore {
 
   settings = $state(loadSettings());
   bestRecords = $state(loadBestRecords());
-  audioMuted = $state(studioAudio.isMuted());
+  audioMuted = $state(audioEngine.isMuted());
 
   cameraStatus = $state({ state: 'loading', message: 'Iniciando…', stats: null });
   webcams = $state([]);
@@ -158,8 +158,8 @@ class AppStore {
 
     this.initSongs();
     configureCamera({ ...this.settings.camera });
-    studioAudio.unlock();
-    this.audioMuted = studioAudio.isMuted();
+    audioEngine.unlock();
+    this.audioMuted = audioEngine.isMuted();
   }
 
   saveSettings() {
@@ -173,26 +173,26 @@ class AppStore {
   }
 
   unlockAudio() {
-    studioAudio.unlock();
+    audioEngine.unlock();
     if (this.screen === 'songs' && this.currentSong && !this.isGameRunning) {
-      studioAudio.playSongPreview(this.currentSong);
+      audioEngine.playSongPreview(this.currentSong);
     }
-    this.audioMuted = studioAudio.isMuted();
+    this.audioMuted = audioEngine.isMuted();
   }
 
   toggleAudio() {
-    studioAudio.toggleMute();
-    this.audioMuted = studioAudio.isMuted();
+    audioEngine.toggleMute();
+    this.audioMuted = audioEngine.isMuted();
     if (!this.audioMuted) {
-      if (this.screen === 'songs' && this.currentSong) studioAudio.playSongPreview(this.currentSong);
-      else studioAudio.startMenuBgm();
-      studioAudio.playSfx('switch');
+      if (this.screen === 'songs' && this.currentSong) audioEngine.playSongPreview(this.currentSong);
+      else audioEngine.startMenuBgm();
+      audioEngine.playSfx('switch');
     }
   }
 
   showScreen(name, sound = 'confirm') {
-    studioAudio.unlock();
-    if (sound) studioAudio.playSfx(sound);
+    audioEngine.unlock();
+    if (sound) audioEngine.playSfx(sound);
 
     const prev = this.screen;
     this.screen = name;
@@ -200,7 +200,7 @@ class AppStore {
 
     if (prev === 'songs' && name !== 'songs') {
       clearTimeout(this.#previewTimer);
-      studioAudio.stopSongPreview({ restoreBgm: true });
+      audioEngine.stopSongPreview({ restoreBgm: true });
     }
 
     if (name === 'songs' && this.currentSong) {
@@ -211,7 +211,7 @@ class AppStore {
         this.refreshPhoneProbe({ autoConnect: this.cameraStatus.state !== 'ready' }).catch(() => { });
       }
     }
-    this.audioMuted = studioAudio.isMuted();
+    this.audioMuted = audioEngine.isMuted();
   }
 
   async initSongs() {
@@ -234,8 +234,8 @@ class AppStore {
     if (this.screen !== 'songs' || !song) return;
     this.#previewTimer = setTimeout(() => {
       if (this.screen === 'songs' && !this.isGameRunning) {
-        studioAudio.playSongPreview(song);
-        this.audioMuted = studioAudio.isMuted();
+        audioEngine.playSongPreview(song);
+        this.audioMuted = audioEngine.isMuted();
       }
     }, 110);
   }
@@ -252,8 +252,8 @@ class AppStore {
       this.selectedDiff = diffs.includes('normal') ? 'normal' : (diffs[0] || 'easy');
     }
 
-    if (playTick) studioAudio.playSfx('tick');
-    if (changed || !studioAudio.previewActive) {
+    if (playTick) audioEngine.playSfx('tick');
+    if (changed || !audioEngine.previewActive) {
       this.scheduleSongPreview(song);
     }
   }
@@ -262,14 +262,14 @@ class AppStore {
     const next = mode === 'classic' ? 'classic' : 'melody';
     if (this.selectedMode !== next) {
       this.selectedMode = next;
-      studioAudio.playSfx('switch');
+      audioEngine.playSfx('switch');
     }
   }
 
   selectDiff(diff) {
     if (this.selectedDiff !== diff) {
       this.selectedDiff = diff;
-      studioAudio.playSfx('switch');
+      audioEngine.playSfx('switch');
     }
   }
 
@@ -284,8 +284,8 @@ class AppStore {
     if (this.isGameRunning || !this.currentSong) return;
     const song = this.currentSong;
 
-    studioAudio.playSfx('confirm');
-    studioAudio.suspendForGameplay();
+    audioEngine.playSfx('confirm');
+    audioEngine.suspendForGameplay();
 
     this.isGameRunning = true;
     this.prepareTitle = song.title || song.id;
@@ -320,7 +320,7 @@ class AppStore {
 
     if (!result || result.quit) {
       this.showScreen('songs', 'back');
-      studioAudio.resumeAfterGameplay('songs', song);
+      audioEngine.resumeAfterGameplay('songs', song);
       return;
     }
 
@@ -339,7 +339,7 @@ class AppStore {
 
     this.lastResult = { result, song, isNewRecord };
     this.showScreen('results', isNewRecord ? 'fanfare' : 'confirm');
-    studioAudio.resumeAfterGameplay('results', null);
+    audioEngine.resumeAfterGameplay('results', null);
   }
 
   // ---------- Settings & Camera ----------
@@ -407,7 +407,7 @@ class AppStore {
   async switchCameraSource(nextSource) {
     const src = nextSource === 'phone' ? 'phone' : 'webcam';
     if (this.settings.camera.source === src && this.cameraStatus.state === 'ready') return;
-    studioAudio.playSfx('switch');
+    audioEngine.playSfx('switch');
     this.settings.camera.source = src;
     this.saveSettings();
     if (src === 'phone') {
@@ -420,14 +420,14 @@ class AppStore {
   }
 
   setMirror(mirror) {
-    studioAudio.playSfx('switch');
+    audioEngine.playSfx('switch');
     this.settings.camera.mirror = Boolean(mirror);
     setCameraMirror(this.settings.camera.mirror);
     this.saveSettings();
   }
 
   setPhoneTorch(enabled) {
-    studioAudio.playSfx('switch');
+    audioEngine.playSfx('switch');
     this.settings.camera.phoneTorch = Boolean(enabled);
     this.saveSettings();
     if (this.settings.camera.source === 'phone' && this.settings.camera.phoneFacing === 'back') {
@@ -439,7 +439,7 @@ class AppStore {
     this.settings = { ...DEFAULT_SETTINGS, camera: { ...DEFAULT_CAMERA } };
     this.saveSettings();
     this.applyCameraConfig();
-    studioAudio.playSfx('switch');
+    audioEngine.playSfx('switch');
   }
 
   getStream() { return getCameraStream(); }
