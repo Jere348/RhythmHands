@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { animate, type JSAnimation } from "animejs";
   import { app, type ScreenName } from "./stores/app.svelte.ts";
   import { audioEngine } from "./engine/audio.ts";
 
@@ -25,11 +26,38 @@
     "quit",
   ];
 
+  const TITLE_POINT = { x: 0.5, y: 0.5 };
+  const DEFAULT_POINT = { x: 0.9, y: 0.2 };
+
   let camVideo: HTMLVideoElement | null = $state(null);
+  let point = $state({ x: TITLE_POINT.x, y: TITLE_POINT.y });
+  const rawPoint = { x: TITLE_POINT.x, y: TITLE_POINT.y };
+  let pointAnim: JSAnimation | null = null;
   let unlocked = false;
 
   onMount(() => {
     app.boot();
+    return () => {
+      pointAnim?.cancel();
+      pointAnim = null;
+    };
+  });
+
+  $effect(() => {
+    const isTitle = app.screen === "title";
+    const target = isTitle ? TITLE_POINT : DEFAULT_POINT;
+
+    pointAnim?.cancel();
+    pointAnim = animate(rawPoint, {
+      x: target.x,
+      y: target.y,
+      duration: 500,
+      ease: "outExpo",
+      onRender: () => {
+        point.x = rawPoint.x;
+        point.y = rawPoint.y;
+      },
+    });
   });
 
   function handleFirstGesture(): void {
@@ -144,8 +172,10 @@
 <BentoGridBackground
   visible={!app.isGameRunning && app.screen !== "songs"}
   accent="#7730f2"
-  point={{ x: 0.78, y: 0.22 }}
-  radius={650}
+  {point}
+  baseAlpha={0.001}
+  peakAlpha={0.95}
+  radius={1200}
 />
 
 {#if app.isGameRunning && app.currentSong}

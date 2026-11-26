@@ -1,42 +1,23 @@
 <script lang="ts">
+    import { diffLabel, diffLevel } from "../../stores/app.svelte.ts";
+
     interface Props {
         title: string;
         artist?: string;
         songBPM?: number;
         difficulty?: string;
-        difficultyLabel?: string;
-        songCoverUrl?: string;
         selected?: boolean;
         onselect?: () => void;
-        onlaunch?: () => void;
     }
 
     let {
         title = "",
         artist = "",
-        songBPM = 120,
+        songBPM = 0,
         difficulty = "normal",
-        difficultyLabel = "Medio",
-        songCoverUrl = "",
         selected = false,
         onselect = () => {},
-        onlaunch = () => {},
     }: Props = $props();
-
-    let coverFailed = $state(false);
-
-    $effect(() => {
-        songCoverUrl;
-        coverFailed = false;
-    });
-
-    function handleClick() {
-        if (selected) {
-            onlaunch();
-        } else {
-            onselect();
-        }
-    }
 </script>
 
 <button
@@ -45,36 +26,19 @@
     class:is-selected={selected}
     role="option"
     aria-selected={selected}
-    onclick={handleClick}
+    tabindex="-1"
+    onclick={onselect}
 >
-    <div class="track-swatch">
-        {#if songCoverUrl && !coverFailed}
-            <img
-                src={songCoverUrl}
-                alt=""
-                class="track-swatch-img"
-                loading="lazy"
-                onerror={() => {
-                    coverFailed = true;
-                }}
-            />
-        {:else}
-            <div class="track-swatch-fallback" aria-hidden="true">
-                {(title || "♪").slice(0, 2).toUpperCase()}
-            </div>
-        {/if}
-    </div>
-
-    <div class="track-panel">
-        <div class="track-title" {title}>{title}</div>
-        <div class="track-artist">{artist || "Artista desconocido"}</div>
-        <div class="track-meta-row">
-            <span class="diff-badge" data-diff={difficulty}>
-                {difficultyLabel}
+    <span class="track-panel">
+        <span class="track-title">{title}</span>
+        <span class="track-artist">{artist || "—"}</span>
+        <span class="track-meta-row">
+            <span class="diff-badge" data-level={diffLevel(difficulty)}>
+                {diffLabel(difficulty)}
             </span>
-            <span class="track-bpm">{Math.round(songBPM)} BPM</span>
-        </div>
-    </div>
+            <span class="track-bpm">{songBPM || 120} BPM</span>
+        </span>
+    </span>
 </button>
 
 <style>
@@ -82,136 +46,104 @@
         display: flex;
         align-items: stretch;
         width: 100%;
+        height: 100%;
         padding: 0;
         border: none;
         background: transparent;
         text-align: left;
-        cursor: pointer;
+        font: inherit;
         color: #111111;
-        transform-origin: center center;
-        will-change: transform, opacity, filter;
+        cursor: pointer;
+        transform-origin: left center;
+        transform: translateY(calc(var(--beat, 0) * -1px))
+            scale(calc(1 + var(--beat, 0) * 0.005));
+        will-change: transform;
     }
 
     .track-row.is-selected {
-        z-index: 2;
-        filter: drop-shadow(0 16px 36px rgba(0, 0, 0, 0.65))
-            drop-shadow(0 0 24px var(--viz-glow, rgba(124, 232, 154, 0.45)));
+        transform: translateY(
+                calc(var(--beat-strong, 0) * -4px + var(--beat, 0) * -1px)
+            )
+            translateX(
+                calc(var(--beat-strong, 0) * -10px + var(--beat, 0) * -2px)
+            )
+            scale(calc(1 + var(--beat-strong, 0) * 0.025));
+        filter: brightness(calc(1 + var(--beat-strong, 0) * 0.12));
+        box-shadow: 0 10px calc(34px + var(--beat-strong, 0) * 40px)
+            var(--viz-glow, rgba(0, 0, 0, 0.35));
     }
 
-    .track-swatch {
-        position: relative;
-        width: 124px;
-        min-height: 118px;
-        flex-shrink: 0;
-        overflow: hidden;
-        background: #232736;
-    }
-
-    .track-swatch-img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        display: block;
-        opacity: 0.96;
-        transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .track-row.is-selected .track-swatch-img {
-        transform: scale(1.06);
-    }
-
-    .track-swatch-fallback {
-        width: 100%;
-        height: 100%;
-        display: grid;
-        place-items: center;
-        font-family: var(--font-display, sans-serif);
-        font-size: 1.7rem;
-        font-weight: 700;
-        color: #ffffff;
-        background: linear-gradient(135deg, #3b4266, #1b1e2e);
+    .track-row:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
     }
 
     .track-panel {
         flex: 1;
         min-width: 0;
-        background: rgba(214, 214, 214, 0.88);
-        backdrop-filter: blur(10px);
-        border-bottom: 1px solid rgba(0, 0, 0, 0.35);
-        padding: 15px 26px;
         display: flex;
         flex-direction: column;
         justify-content: center;
-        gap: 4px;
-        transition:
-            background 200ms ease,
-            border-color 200ms ease;
+        gap: 3px;
+        padding: 12px 20px;
+        background: #d8d8d8;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+        transition: background 200ms ease;
     }
 
-    .track-row:hover .track-panel {
-        background: rgba(232, 232, 232, 0.96);
-    }
-
-    .track-row.is-selected .track-panel {
-        background: rgba(248, 248, 248, 0.99);
-        border-left: 6px solid var(--viz-accent, #ff4444);
+    .is-selected .track-panel {
+        background: #e8e8e8;
     }
 
     .track-title {
-        font-family: var(--font-display, sans-serif);
-        font-size: 1.95rem;
-        font-weight: 700;
-        line-height: 1.12;
-        color: #111111;
+        display: block;
+        font-family: var(--font-display);
+        font-size: 1.55rem;
+        font-weight: 500;
+        line-height: 1.15;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
     .track-artist {
-        font-size: 1.02rem;
-        color: #2c2c2c;
+        display: block;
+        font-size: 0.9rem;
         line-height: 1.25;
+        color: #2b2b2b;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
     .track-meta-row {
-        margin-top: 6px;
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 10px;
+        margin-top: 4px;
     }
 
     .diff-badge {
-        display: inline-block;
-        padding: 2px 10px;
-        background: #666666;
+        padding: 1px 8px;
+        border-radius: 2px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        line-height: 1.3;
+        color: #111111;
+        background: var(--gold);
+    }
+
+    .diff-badge[data-level="1"] {
+        background: var(--emerald);
+    }
+
+    .diff-badge[data-level="3"] {
+        background: var(--crimson);
         color: #ffffff;
-        font-size: 0.88rem;
-        font-weight: 700;
-        line-height: 1.35;
-        border-radius: 3px;
-        text-transform: uppercase;
-    }
-
-    .diff-badge[data-diff="easy"] {
-        background: #2ea043;
-    }
-
-    .diff-badge[data-diff="normal"] {
-        background: #1f6feb;
-    }
-
-    .diff-badge[data-diff="hard"] {
-        background: #da3633;
     }
 
     .track-bpm {
-        font-family: var(--font-mono, monospace);
-        font-size: 0.95rem;
-        font-weight: 700;
+        font-size: 0.85rem;
         color: #222222;
     }
 </style>
