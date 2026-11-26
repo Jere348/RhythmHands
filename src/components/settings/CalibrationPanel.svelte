@@ -7,10 +7,6 @@
 </script>
 
 <div class="settings-col settings-col-right">
-  <div class="col-head">
-    <span class="col-title">CALIBRACIÓN</span>
-  </div>
-
   <div class="settings-sliders">
     <RangeSlider
       id="set-speed"
@@ -54,7 +50,6 @@
     >
       RESTAURAR
     </Button>
-    <Button variant="primary" onclick={ondone}>LISTO</Button>
   </div>
 </div>
 
@@ -64,23 +59,9 @@
     flex-direction: column;
     gap: 24px;
     padding: 18px 22px;
-    border-radius: var(--radius-xl);
     background: var(--surface-glass);
     border: 1px solid var(--line-soft);
     backdrop-filter: blur(var(--glass-blur-strong));
-  }
-
-  .col-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .col-title {
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 800;
-    color: var(--text);
   }
 
   .settings-sliders {

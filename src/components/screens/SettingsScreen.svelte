@@ -20,11 +20,14 @@
 </section>
 
 <style>
+  .screen {
+    border: 1px solid red;
+    padding: 0px;
+    margin: 0px;
+  }
   .settings-stage {
-    width: var(--settings-max-w);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    width: 100%;
+    height: 100%;
   }
 
   .settings-grid {
@@ -32,6 +35,8 @@
     grid-template-columns: 1.12fr 0.92fr;
     gap: var(--grid-gap-settings);
     align-items: start;
+    padding: 20px;
+    padding-inline: 50px;
   }
 
   @media (max-width: 940px) {

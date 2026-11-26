@@ -50,17 +50,25 @@
 </section>
 
 <style>
+  .screen {
+    width: 100%;
+    height: 100%;
+    border: 1px solid red;
+  }
+
   .howto-stage {
-    width: var(--howto-max-w);
     display: flex;
     flex-direction: column;
     gap: 24px;
+    width: 100%;
   }
 
   .howto-cards-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: var(--grid-gap-howto);
+    padding: 20px;
+    padding-inline: 50px;
   }
 
   .howto-card {

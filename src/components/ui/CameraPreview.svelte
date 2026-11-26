@@ -6,22 +6,41 @@
     let {
         video = $bindable<HTMLVideoElement | null>(null),
         mirror = true,
+        stream = null,
     }: {
         video?: HTMLVideoElement | null;
         mirror?: boolean;
+        stream?: MediaStream | null;
     } = $props();
 
     let status = $state<CameraStatus | null>(null);
 
     onMount(() => onCameraStatus((s) => (status = s)));
+
+    $effect(() => {
+        if (!video) return;
+        if (stream) {
+            if (video.srcObject !== stream) {
+                video.srcObject = stream;
+                video.play().catch(() => {});
+            }
+        } else if (!status && video.srcObject) {
+            video.srcObject = null;
+        }
+    });
+
+    let showOverlay = $derived(
+        stream !== null ? !stream : Boolean(status && status.state !== "ready"),
+    );
+    let isError = $derived(stream !== null ? false : status?.state === "error");
 </script>
 
 <div class="preview">
     <video bind:this={video} class:mirror autoplay muted playsinline></video>
-    {#if status && status.state !== "ready"}
-        <div class="overlay" class:error={status.state === "error"}>
+    {#if showOverlay}
+        <div class="overlay" class:error={isError}>
             <span class="blink">
-                <Icon name="error" size={54}></Icon>
+                <Icon name="error" size={18}></Icon>
             </span>
         </div>
     {/if}
@@ -65,7 +84,7 @@
 
     .blink {
         display: inline-flex;
-        animation: blink 2s step-end infinite;
+        animation: blink 1s step-end infinite;
     }
 
     @keyframes blink {
@@ -76,6 +95,12 @@
         50.01%,
         100% {
             visibility: hidden;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .blink {
+            animation: none;
         }
     }
 </style>
