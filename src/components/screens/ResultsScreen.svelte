@@ -1,6 +1,6 @@
 <script>
-  import Button from '../ui/Button.svelte';
-  import { app, MODE_LABEL, diffLabel } from '../../stores/app.svelte.js';
+  import Button from "../ui/Button.svelte";
+  import { app, MODE_LABEL, diffLabel } from "../../stores/app.svelte.ts";
 
   let data = $derived(app.lastResult);
   let res = $derived(data?.result);
@@ -27,14 +27,14 @@
   let songMeta = $derived(
     res
       ? `${song?.title || res.songId} · ${MODE_LABEL[res.mode] || res.mode} · ${diffLabel(res.diff)}`
-      : '',
+      : "",
   );
 
   let judgements = $derived([
-    { key: 'perfect', label: 'PERFECT', count: res?.counts?.perfect ?? 0 },
-    { key: 'great',   label: 'GREAT',   count: res?.counts?.great ?? 0 },
-    { key: 'good',    label: 'GOOD',    count: res?.counts?.good ?? 0 },
-    { key: 'miss',    label: 'MISS',    count: res?.counts?.miss ?? 0 },
+    { key: "perfect", label: "PERFECT", count: res?.counts?.perfect ?? 0 },
+    { key: "great", label: "GREAT", count: res?.counts?.great ?? 0 },
+    { key: "good", label: "GOOD", count: res?.counts?.good ?? 0 },
+    { key: "miss", label: "MISS", count: res?.counts?.miss ?? 0 },
   ]);
 </script>
 
@@ -60,7 +60,9 @@
           <div class="primary-metrics">
             <div class="metric-box">
               <span class="metric-label">PUNTOS</span>
-              <span class="metric-value score-num">{displayScore.toLocaleString('es-ES')}</span>
+              <span class="metric-value score-num"
+                >{displayScore.toLocaleString("es-ES")}</span
+              >
             </div>
             <div class="metric-box">
               <span class="metric-label">COMBO</span>
@@ -94,7 +96,7 @@
             <Button
               id="btn-back-songs"
               variant="secondary"
-              onclick={() => app.showScreen('songs', 'back')}
+              onclick={() => app.showScreen("songs", "back")}
             >
               PISTAS
             </Button>
@@ -126,10 +128,17 @@
     font-family: var(--font-mono);
     font-size: 0.8rem;
     font-weight: 700;
-    letter-spacing: 0.14em;
   }
-  .banner-failed { background: var(--crimson-soft); border: 1px solid var(--crimson); color: var(--danger-text); }
-  .banner-record { background: var(--gold-soft); border: 1px solid var(--gold); color: var(--gold); }
+  .banner-failed {
+    background: var(--crimson-soft);
+    border: 1px solid var(--crimson);
+    color: var(--danger-text);
+  }
+  .banner-record {
+    background: var(--gold-soft);
+    border: 1px solid var(--gold);
+    color: var(--gold);
+  }
 
   .results-grid {
     padding: 28px 34px;
@@ -160,21 +169,52 @@
     color: var(--rank-s);
     animation: rankDrop 0.55s var(--ease-spring) both;
   }
-  .res-rank-letter[data-rank='S'] { color: var(--rank-s); }
-  .res-rank-letter[data-rank='A'] { color: var(--rank-a); }
-  .res-rank-letter[data-rank='B'] { color: var(--rank-b); }
-  .res-rank-letter[data-rank='C'] { color: var(--rank-c); }
-  .res-rank-letter[data-rank='D'] { color: var(--rank-d); }
-  .res-rank-letter[data-rank='F'] { color: var(--rank-f); }
-
-  @keyframes rankDrop {
-    from { opacity: 0; transform: scale(1.6); }
-    to   { opacity: 1; transform: scale(1); }
+  .res-rank-letter[data-rank="S"] {
+    color: var(--rank-s);
+  }
+  .res-rank-letter[data-rank="A"] {
+    color: var(--rank-a);
+  }
+  .res-rank-letter[data-rank="B"] {
+    color: var(--rank-b);
+  }
+  .res-rank-letter[data-rank="C"] {
+    color: var(--rank-c);
+  }
+  .res-rank-letter[data-rank="D"] {
+    color: var(--rank-d);
+  }
+  .res-rank-letter[data-rank="F"] {
+    color: var(--rank-f);
   }
 
-  .res-song-meta { margin-top: 8px; font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
-  .results-stats-col { display: flex; flex-direction: column; gap: 18px; }
-  .primary-metrics { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; }
+  @keyframes rankDrop {
+    from {
+      opacity: 0;
+      transform: scale(1.6);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .res-song-meta {
+    margin-top: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .results-stats-col {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .primary-metrics {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    gap: 12px;
+  }
 
   .metric-box {
     padding: 12px 14px;
@@ -185,11 +225,25 @@
     flex-direction: column;
     gap: 4px;
   }
-  .metric-label { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.12em; color: var(--dim); }
-  .metric-value { font-family: var(--font-mono); font-size: var(--metric-value-size); font-weight: 700; }
-  .metric-value.score-num { color: var(--gold); }
+  .metric-label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--dim);
+  }
+  .metric-value {
+    font-family: var(--font-mono);
+    font-size: var(--metric-value-size);
+    font-weight: 700;
+  }
+  .metric-value.score-num {
+    color: var(--gold);
+  }
 
-  .judgement-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .judgement-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
   .judge-pill {
     padding: 10px;
     border-radius: var(--radius-md);
@@ -200,18 +254,47 @@
     align-items: center;
     gap: 4px;
   }
-  .judge-perfect { color: var(--gold); }
-  .judge-great   { color: var(--emerald); }
-  .judge-good    { color: var(--cyan); }
-  .judge-miss    { color: var(--crimson); }
-  .judge-name  { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; }
-  .judge-count { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 700; color: var(--text); }
+  .judge-perfect {
+    color: var(--gold);
+  }
+  .judge-great {
+    color: var(--emerald);
+  }
+  .judge-good {
+    color: var(--cyan);
+  }
+  .judge-miss {
+    color: var(--crimson);
+  }
+  .judge-name {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+  .judge-count {
+    font-family: var(--font-mono);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text);
+  }
 
-  .results-buttons { display: flex; gap: 12px; }
-  .results-buttons :global(.retry-flex) { flex: 1; }
+  .results-buttons {
+    display: flex;
+    gap: 12px;
+  }
+  .results-buttons :global(.retry-flex) {
+    flex: 1;
+  }
 
   @media (max-width: 940px) {
-    .results-grid { grid-template-columns: 1fr; }
-    .results-rank-col { border-right: none; border-bottom: 1px solid var(--line); padding-right: 0; padding-bottom: 16px; }
+    .results-grid {
+      grid-template-columns: 1fr;
+    }
+    .results-rank-col {
+      border-right: none;
+      border-bottom: 1px solid var(--line);
+      padding-right: 0;
+      padding-bottom: 16px;
+    }
   }
 </style>

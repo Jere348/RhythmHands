@@ -1,10 +1,10 @@
 <script>
-  import Icon from './Icon.svelte';
+  import Icon from "./Icon.svelte";
 
   let {
     options = [],
-    value = '',
-    accent = 'cyan', // 'cyan' | 'gold'
+    value = "",
+    accent = "cyan", // 'cyan' | 'gold'
     fullWidth = false,
     id = undefined,
     ariaLabel = undefined,
@@ -27,7 +27,7 @@
       class="pill-btn accent-{accent}"
       class:is-active={active}
       role="radio"
-      aria-checked={active ? 'true' : 'false'}
+      aria-checked={active ? "true" : "false"}
       data-value={opt.value}
       onclick={() => onselect(opt.value)}
     >
@@ -76,9 +76,11 @@
     font-family: var(--font-display);
     font-size: 0.96rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
     cursor: pointer;
-    transition: background var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+    transition:
+      background var(--dur-fast) ease,
+      color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease;
   }
 
   .pill-btn:hover {

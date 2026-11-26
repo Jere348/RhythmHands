@@ -1,5 +1,5 @@
 <script>
-  import Button from '../ui/Button.svelte';
+  import Button from "../ui/Button.svelte";
 
   let { onstart = () => {} } = $props();
   let logoFailed = $state(false);
@@ -7,7 +7,12 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section id="screen-title" class="screen title-screen" aria-label="Portada" onclick={onstart}>
+<section
+  id="screen-title"
+  class="screen title-screen"
+  aria-label="Portada"
+  onclick={onstart}
+>
   <div class="title-center">
     <div class="logo-stage">
       {#if !logoFailed}
@@ -18,11 +23,15 @@
           alt="RhythmHands"
           width="1000"
           height="150"
-          onerror={() => { logoFailed = true; }}
+          onerror={() => {
+            logoFailed = true;
+          }}
         />
       {:else}
         <div class="title-logo-fallback">
-          <span class="logo-word-1">RHYTHM</span><span class="logo-slash">//</span><span class="logo-word-2">HANDS</span>
+          <span class="logo-word-1">RHYTHM</span><span class="logo-slash"
+            >//</span
+          ><span class="logo-word-2">HANDS</span>
         </div>
       {/if}
     </div>
@@ -31,7 +40,10 @@
       id="btn-start-title"
       variant="start"
       icon="play"
-      onclick={(e) => { e.stopPropagation(); onstart(); }}
+      onclick={(e) => {
+        e.stopPropagation();
+        onstart();
+      }}
     >
       JUGAR
     </Button>
@@ -58,8 +70,14 @@
   }
 
   @keyframes titlePop {
-    from { opacity: 0; transform: translateY(16px) scale(0.96); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
   }
 
   .title-logo-img {
@@ -73,10 +91,15 @@
     font-family: var(--font-display);
     font-size: clamp(3rem, 7vw, 5.2rem);
     font-weight: 800;
-    letter-spacing: 0.1em;
     text-align: center;
   }
 
-  .logo-slash { color: var(--cyan); margin: 0 8px; }
-  .logo-word-2 { font-weight: 300; color: var(--muted); }
+  .logo-slash {
+    color: var(--cyan);
+    margin: 0 8px;
+  }
+  .logo-word-2 {
+    font-weight: 300;
+    color: var(--muted);
+  }
 </style>

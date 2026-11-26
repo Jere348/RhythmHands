@@ -1,6 +1,3 @@
-// Reactive Svelte 5 App Store ($state / $derived) coordinating navigation, songs,
-// settings, camera configuration, studio audio, and gameplay launches.
-
 import {
   listSongs,
   startGame,
@@ -12,13 +9,71 @@ import {
   isPhoneCameraSupported,
   getCameraStream,
   getCameraStats,
-} from '../engine/game.js';
-import { audioEngine } from '../engine/audio.ts';
+  type CameraStatus,
+  type GameResult,
+  type SongEntry as BaseSongEntry,
+  type WebcamOption,
+} from '../engine/game.ts';
+import type { CameraConfig, TargetFpsOption } from '../engine/hands.ts';
+import type { PhoneCameraProbeResult } from '../engine/phone-stream.ts';
+import { audioEngine, type SfxName } from '../engine/audio.ts';
 
 const STORAGE_SETTINGS = 'rh-settings';
 const STORAGE_BEST = 'rh-best';
 
-export const DEFAULT_CAMERA = {
+export type ScreenName = 'title' | 'main' | 'songs' | 'howto' | 'settings' | 'results';
+export type CalibrationField = 'speed' | 'latency' | 'sens';
+export type PhoneStatusKind = 'loading' | 'ready' | 'warn' | 'error';
+
+export interface SongEntry extends BaseSongEntry {
+  cover?: string | null;
+}
+
+export interface DiffMeta {
+  label: string;
+  level: number;
+  order: number;
+}
+
+export interface AppSettings {
+  speed: number;
+  latency: number;
+  sens: number;
+  camera: CameraConfig;
+}
+
+export interface BestRecord {
+  score: number;
+  rank: GameResult['rank'];
+  accuracy: number;
+}
+
+export interface PhoneStatus {
+  kind: PhoneStatusKind;
+  text: string;
+}
+
+export interface LastGameSummary {
+  result: GameResult;
+  song: SongEntry;
+  isNewRecord: boolean;
+}
+
+export interface PhoneProbeDevice {
+  name?: string;
+}
+
+export interface PhoneProbeCamera {
+  id: string | number;
+  facing?: 'front' | 'back' | string;
+}
+
+export interface ExtendedPhoneProbe extends PhoneCameraProbeResult {
+  device?: PhoneProbeDevice;
+  cameras: PhoneProbeCamera[];
+}
+
+export const DEFAULT_CAMERA: Readonly<CameraConfig> = {
   source: 'webcam',
   deviceId: '',
   phoneCameraId: 'auto',
@@ -29,122 +84,141 @@ export const DEFAULT_CAMERA = {
   mirror: true,
 };
 
-export const DEFAULT_SETTINGS = {
+export const DEFAULT_SETTINGS: Readonly<AppSettings> = {
   speed: 1,
   latency: 60,
   sens: 1.2,
   camera: { ...DEFAULT_CAMERA },
 };
 
-export const DIFF_META = {
+export const DIFF_META: Readonly<Record<string, DiffMeta>> = {
   easy: { label: 'Fácil', level: 1, order: 1 },
   normal: { label: 'Medio', level: 2, order: 2 },
   hard: { label: 'Difícil', level: 3, order: 3 },
 };
 
-export const MODE_LABEL = { melody: '2 Dedos', classic: 'Clásico' };
+export const MODE_LABEL = { melody: '2 Dedos' } as const;
 
-export function diffLabel(diffKey) { return DIFF_META[diffKey]?.label || diffKey; }
-export function diffLevel(diffKey) { return DIFF_META[diffKey]?.level || 2; }
-export function getDiffEntries(song) {
+export function diffLabel(diffKey: string): string {
+  return DIFF_META[diffKey]?.label || diffKey;
+}
+
+export function diffLevel(diffKey: string): number {
+  return DIFF_META[diffKey]?.level || 2;
+}
+
+export function getDiffEntries(song: SongEntry | null | undefined): string[] {
   const charts = song?.charts || {};
   return Object.keys(charts).sort((a, b) => (DIFF_META[a]?.order ?? 99) - (DIFF_META[b]?.order ?? 99));
 }
 
-function clampNum(val, min, max, fallback) {
+function clampNum(val: unknown, min: number, max: number, fallback: number): number {
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, n));
 }
 
-function sanitizeCameraSettings(raw = {}) {
-  const source = raw.source === 'phone' ? 'phone' : 'webcam';
+function sanitizeCameraSettings(raw: Partial<CameraConfig> | null | undefined): CameraConfig {
+  const src = raw ?? {};
+  const source: CameraConfig['source'] = src.source === 'phone' ? 'phone' : 'webcam';
   const allowedFps = new Set(['max', '240', '120', '60', '30']);
-  const rawFps = String(raw.targetFps ?? DEFAULT_CAMERA.targetFps);
-  const targetFps = allowedFps.has(rawFps) ? (rawFps === 'max' ? 'max' : Number(rawFps)) : 'max';
-  const rotNum = Number(raw.rotation);
+  const rawFps = String(src.targetFps ?? DEFAULT_CAMERA.targetFps);
+  const targetFps: TargetFpsOption = allowedFps.has(rawFps)
+    ? (rawFps === 'max' ? 'max' : Number(rawFps))
+    : 'max';
+  const rotNum = Number(src.rotation);
   const rotation = [0, 90, 180, 270].includes(rotNum) ? rotNum : 0;
-  const phoneFacing = raw.phoneFacing === 'back' ? 'back' : 'front';
+  const phoneFacing = src.phoneFacing === 'back' ? 'back' : 'front';
+
   return {
     source,
-    deviceId: typeof raw.deviceId === 'string' ? raw.deviceId : '',
-    phoneCameraId: typeof raw.phoneCameraId === 'string' && raw.phoneCameraId ? raw.phoneCameraId : 'auto',
+    deviceId: typeof src.deviceId === 'string' ? src.deviceId : '',
+    phoneCameraId: typeof src.phoneCameraId === 'string' && src.phoneCameraId ? src.phoneCameraId : 'auto',
     phoneFacing,
-    phoneTorch: raw.phoneTorch !== false,
+    phoneTorch: src.phoneTorch !== false,
     targetFps,
     rotation,
-    mirror: raw.mirror !== false,
+    mirror: src.mirror !== false,
   };
 }
 
-function loadSettings() {
+function loadSettings(): AppSettings {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_SETTINGS) || '{}');
+    const raw = JSON.parse(localStorage.getItem(STORAGE_SETTINGS) || '{}') as Partial<AppSettings>;
     return {
       speed: clampNum(raw.speed, 0.5, 3, DEFAULT_SETTINGS.speed),
       latency: clampNum(raw.latency, 0, 250, DEFAULT_SETTINGS.latency),
       sens: clampNum(raw.sens, 0.6, 3, DEFAULT_SETTINGS.sens),
-      camera: sanitizeCameraSettings(raw.camera || {}),
+      camera: sanitizeCameraSettings(raw.camera),
     };
   } catch {
     return { ...DEFAULT_SETTINGS, camera: { ...DEFAULT_CAMERA } };
   }
 }
 
-function loadBestRecords() {
+function loadBestRecords(): Record<string, BestRecord> {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_BEST) || '{}');
+    const raw = JSON.parse(localStorage.getItem(STORAGE_BEST) || '{}') as Record<string, Partial<BestRecord> | null>;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    return Object.fromEntries(Object.entries(raw).filter(([, r]) => r && Number.isFinite(r.score) && r.score >= 0));
+    const out: Record<string, BestRecord> = {};
+    for (const [key, rec] of Object.entries(raw)) {
+      if (rec && typeof rec.score === 'number' && Number.isFinite(rec.score) && rec.score >= 0) {
+        out[key] = {
+          score: rec.score,
+          rank: rec.rank ?? 'D',
+          accuracy: typeof rec.accuracy === 'number' ? rec.accuracy : 0,
+        };
+      }
+    }
+    return out;
   } catch {
     return {};
   }
 }
 
-export function bestRecordKey(songId, diff, mode) {
-  return mode === 'classic' ? `${songId}:${diff}` : `${songId}:${mode}:${diff}`;
+export function bestRecordKey(songId: string, diff: string): string {
+  return `${songId}:melody:${diff}`;
 }
 
 class AppStore {
-  screen = $state('title');
+  screen = $state<ScreenName>('title');
   isGameRunning = $state(false);
   hideUIForGame = $state(false);
   prepareTitle = $state('');
   showPrepare = $state(false);
 
-  songs = $state([]);
+  songs = $state<SongEntry[]>([]);
   songError = $state('');
   selectedSongIdx = $state(0);
   selectedDiff = $state('normal');
-  selectedMode = $state('melody');
   mainMenuFocusIdx = $state(0);
 
-  settings = $state(loadSettings());
-  bestRecords = $state(loadBestRecords());
+  settings = $state<AppSettings>(loadSettings());
+  bestRecords = $state<Record<string, BestRecord>>(loadBestRecords());
   audioMuted = $state(audioEngine.isMuted());
 
-  cameraStatus = $state({ state: 'loading', message: 'Iniciando…', stats: null });
-  webcams = $state([]);
-  phoneProbe = $state(null);
-  phoneStatus = $state({ kind: 'loading', text: 'Buscando USB…' });
+  cameraStatus = $state<CameraStatus>({ state: 'loading', message: 'Iniciando…', stats: null });
+  webcams = $state<WebcamOption[]>([]);
+  phoneProbe = $state<ExtendedPhoneProbe | null>(null);
+  phoneStatus = $state<PhoneStatus>({ kind: 'loading', text: 'Buscando USB…' });
 
-  lastResult = $state(null);
+  lastResult = $state<LastGameSummary | null>(null);
 
-  #previewTimer = null;
+  #previewTimer: ReturnType<typeof setTimeout> | null = null;
   #booted = false;
 
-  currentSong = $derived(this.songs[this.selectedSongIdx] || null);
+  currentSong = $derived<SongEntry | null>(this.songs[this.selectedSongIdx] ?? null);
   currentCoverUrl = $derived(
     this.currentSong?.cover ? `songs/${this.currentSong.id}/${this.currentSong.cover}` : '',
   );
   currentDiffs = $derived(getDiffEntries(this.currentSong));
-  currentBestRecord = $derived(
+  currentBestRecord = $derived<BestRecord | null>(
     this.currentSong
-      ? this.bestRecords[bestRecordKey(this.currentSong.id, this.selectedDiff, this.selectedMode)] || null
+      ? this.bestRecords[bestRecordKey(this.currentSong.id, this.selectedDiff)] ?? null
       : null,
   );
 
-  boot() {
+  boot(): void {
     if (this.#booted) return;
     this.#booted = true;
     document.body.dataset.screen = this.screen;
@@ -152,45 +226,49 @@ class AppStore {
     onCameraStatus((status) => {
       this.cameraStatus = status;
       if (status.state === 'ready' && this.settings.camera.source === 'webcam') {
-        this.refreshWebcams().catch(() => { });
+        void this.refreshWebcams().catch(() => { });
       }
     });
 
-    this.initSongs();
-    configureCamera({ ...this.settings.camera });
+    void this.initSongs();
+    void configureCamera({ ...this.settings.camera });
     audioEngine.unlock();
     this.audioMuted = audioEngine.isMuted();
   }
 
-  saveSettings() {
-    try { localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(this.settings)); } catch { }
+  saveSettings(): void {
+    try {
+      localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(this.settings));
+    } catch { }
   }
 
-  saveBestRecord(songId, diff, record, mode = this.selectedMode) {
-    const key = bestRecordKey(songId, diff, mode);
+  saveBestRecord(songId: string, diff: string, record: BestRecord): void {
+    const key = bestRecordKey(songId, diff);
     this.bestRecords = { ...this.bestRecords, [key]: record };
-    try { localStorage.setItem(STORAGE_BEST, JSON.stringify(this.bestRecords)); } catch { }
+    try {
+      localStorage.setItem(STORAGE_BEST, JSON.stringify(this.bestRecords));
+    } catch { }
   }
 
-  unlockAudio() {
+  unlockAudio(): void {
     audioEngine.unlock();
     if (this.screen === 'songs' && this.currentSong && !this.isGameRunning) {
-      audioEngine.playSongPreview(this.currentSong);
+      void audioEngine.playSongPreview(this.currentSong);
     }
     this.audioMuted = audioEngine.isMuted();
   }
 
-  toggleAudio() {
+  toggleAudio(): void {
     audioEngine.toggleMute();
     this.audioMuted = audioEngine.isMuted();
     if (!this.audioMuted) {
-      if (this.screen === 'songs' && this.currentSong) audioEngine.playSongPreview(this.currentSong);
+      if (this.screen === 'songs' && this.currentSong) void audioEngine.playSongPreview(this.currentSong);
       else audioEngine.startMenuBgm();
       audioEngine.playSfx('switch');
     }
   }
 
-  showScreen(name, sound = 'confirm') {
+  showScreen(name: ScreenName, sound: SfxName | '' | null = 'confirm'): void {
     audioEngine.unlock();
     if (sound) audioEngine.playSfx(sound);
 
@@ -199,22 +277,22 @@ class AppStore {
     document.body.dataset.screen = name;
 
     if (prev === 'songs' && name !== 'songs') {
-      clearTimeout(this.#previewTimer);
+      if (this.#previewTimer) clearTimeout(this.#previewTimer);
       audioEngine.stopSongPreview({ restoreBgm: true });
     }
 
     if (name === 'songs' && this.currentSong) {
       this.scheduleSongPreview(this.currentSong);
     } else if (name === 'settings') {
-      this.refreshWebcams().catch(() => { });
+      void this.refreshWebcams().catch(() => { });
       if (this.settings.camera.source === 'phone') {
-        this.refreshPhoneProbe({ autoConnect: this.cameraStatus.state !== 'ready' }).catch(() => { });
+        void this.refreshPhoneProbe({ autoConnect: this.cameraStatus.state !== 'ready' }).catch(() => { });
       }
     }
     this.audioMuted = audioEngine.isMuted();
   }
 
-  async initSongs() {
+  async initSongs(): Promise<void> {
     try {
       const list = await listSongs();
       if (!list.length) throw new Error('Sin pistas');
@@ -222,34 +300,34 @@ class AppStore {
       this.songError = '';
       this.selectedSongIdx = 0;
       const diffs = getDiffEntries(list[0]);
-      this.selectedDiff = diffs.includes('normal') ? 'normal' : (diffs[0] || 'easy');
+      this.selectedDiff = diffs.includes('normal') ? 'normal' : (diffs[0] ?? 'easy');
     } catch (err) {
       this.songs = [];
-      this.songError = err.message;
+      this.songError = err instanceof Error ? err.message : String(err);
     }
   }
 
-  scheduleSongPreview(song) {
-    clearTimeout(this.#previewTimer);
+  scheduleSongPreview(song: SongEntry): void {
+    if (this.#previewTimer) clearTimeout(this.#previewTimer);
     if (this.screen !== 'songs' || !song) return;
     this.#previewTimer = setTimeout(() => {
       if (this.screen === 'songs' && !this.isGameRunning) {
-        audioEngine.playSongPreview(song);
+        void audioEngine.playSongPreview(song);
         this.audioMuted = audioEngine.isMuted();
       }
     }, 110);
   }
 
-  selectSong(nextIdx, { playTick = true } = {}) {
+  selectSong(nextIdx: number, { playTick = true }: { playTick?: boolean } = {}): void {
     if (!this.songs.length) return;
     const wrapped = ((nextIdx % this.songs.length) + this.songs.length) % this.songs.length;
     const changed = wrapped !== this.selectedSongIdx;
     this.selectedSongIdx = wrapped;
 
-    const song = this.songs[wrapped];
+    const song = this.songs[wrapped]!;
     const diffs = getDiffEntries(song);
     if (!diffs.includes(this.selectedDiff)) {
-      this.selectedDiff = diffs.includes('normal') ? 'normal' : (diffs[0] || 'easy');
+      this.selectedDiff = diffs.includes('normal') ? 'normal' : (diffs[0] ?? 'easy');
     }
 
     if (playTick) audioEngine.playSfx('tick');
@@ -258,29 +336,22 @@ class AppStore {
     }
   }
 
-  selectMode(mode) {
-    const next = mode === 'classic' ? 'classic' : 'melody';
-    if (this.selectedMode !== next) {
-      this.selectedMode = next;
-      audioEngine.playSfx('switch');
-    }
-  }
-
-  selectDiff(diff) {
+  selectDiff(diff: string): void {
     if (this.selectedDiff !== diff) {
       this.selectedDiff = diff;
       audioEngine.playSfx('switch');
     }
   }
 
-  cycleDiff(delta) {
+  cycleDiff(delta: number): void {
     const diffs = this.currentDiffs;
     if (!diffs.length) return;
-    const next = diffs[(diffs.indexOf(this.selectedDiff) + delta + diffs.length) % diffs.length];
-    this.selectDiff(next);
+    const curIdx = diffs.indexOf(this.selectedDiff);
+    const nextIdx = ((curIdx < 0 ? 0 : curIdx) + delta + diffs.length) % diffs.length;
+    this.selectDiff(diffs[nextIdx]!);
   }
 
-  async launchSong() {
+  async launchSong(): Promise<void> {
     if (this.isGameRunning || !this.currentSong) return;
     const song = this.currentSong;
 
@@ -290,7 +361,7 @@ class AppStore {
     this.isGameRunning = true;
     this.prepareTitle = song.title || song.id;
     this.showPrepare = true;
-    document.activeElement?.blur();
+    (document.activeElement as HTMLElement | null)?.blur?.();
 
     const briefTimer = setTimeout(() => {
       if (this.isGameRunning) {
@@ -299,12 +370,11 @@ class AppStore {
       }
     }, 360);
 
-    let result = null;
+    let result: GameResult | null = null;
     try {
       result = await startGame({
         songId: song.id,
         diff: this.selectedDiff,
-        mode: this.selectedMode,
         speed: this.settings.speed,
         latency: this.settings.latency,
         sens: this.settings.sens,
@@ -324,17 +394,16 @@ class AppStore {
       return;
     }
 
-    const mode = result.mode || this.selectedMode;
-    const prevBest = this.bestRecords[bestRecordKey(result.songId, result.diff, mode)];
+    const prevBest = this.bestRecords[bestRecordKey(result.songId, result.diff)];
     const isNewRecord = !result.quit && !result.failed && result.score > 0
-      && (!prevBest || result.score > (prevBest.score ?? -1));
+      && (!prevBest || result.score > prevBest.score);
 
     if (isNewRecord) {
       this.saveBestRecord(result.songId, result.diff, {
         score: result.score,
         rank: result.rank,
         accuracy: Math.round(result.accuracy * 10) / 10,
-      }, mode);
+      });
     }
 
     this.lastResult = { result, song, isNewRecord };
@@ -342,37 +411,40 @@ class AppStore {
     audioEngine.resumeAfterGameplay('results', null);
   }
 
-  // ---------- Settings & Camera ----------
-  setCalibration(field, rawValue) {
+  setCalibration(field: CalibrationField, rawValue: unknown): void {
     if (field === 'speed') this.settings.speed = clampNum(rawValue, 0.5, 3, DEFAULT_SETTINGS.speed);
     else if (field === 'latency') this.settings.latency = clampNum(rawValue, 0, 250, DEFAULT_SETTINGS.latency);
     else if (field === 'sens') this.settings.sens = clampNum(rawValue, 0.6, 3, DEFAULT_SETTINGS.sens);
     this.saveSettings();
   }
 
-  async refreshWebcams() {
+  async refreshWebcams(): Promise<void> {
     this.webcams = await listWebcams();
     if (this.settings.camera.deviceId && !this.webcams.some((d) => d.deviceId === this.settings.camera.deviceId)) {
       this.settings.camera.deviceId = '';
     }
   }
 
-  async refreshPhoneProbe({ autoConnect = false } = {}) {
+  async refreshPhoneProbe({ autoConnect = false }: { autoConnect?: boolean } = {}): Promise<ExtendedPhoneProbe | null> {
     if (!isPhoneCameraSupported()) {
       this.phoneStatus = { kind: 'error', text: 'Solo Electron' };
       return null;
     }
     this.phoneStatus = { kind: 'loading', text: 'Buscando USB…' };
     try {
-      const res = await probePhoneCamera();
+      const rawProbe = await probePhoneCamera();
+      const res: ExtendedPhoneProbe = {
+        ...rawProbe,
+        cameras: Array.isArray(rawProbe.cameras) ? (rawProbe.cameras as PhoneProbeCamera[]) : [],
+      };
       this.phoneProbe = res;
       if (res.status === 'ready') {
-        const cameras = res.cameras || [];
+        const cameras = res.cameras;
         if (cameras.length) {
           const prevId = this.settings.camera.phoneCameraId;
           const chosen = cameras.find((c) => String(c.id) === String(prevId))
-            || cameras.find((c) => c.facing === this.settings.camera.phoneFacing)
-            || cameras[0];
+            ?? cameras.find((c) => c.facing === this.settings.camera.phoneFacing)
+            ?? cameras[0];
           if (chosen) {
             this.settings.camera.phoneCameraId = String(chosen.id);
             this.settings.camera.phoneFacing = chosen.facing === 'back' ? 'back' : 'front';
@@ -384,13 +456,13 @@ class AppStore {
           await this.applyCameraConfig();
         }
       } else if (res.status === 'unauthorized') {
-        this.phoneStatus = { kind: 'warn', text: res.message };
+        this.phoneStatus = { kind: 'warn', text: res.message || 'Autorización pendiente en el celular' };
       } else {
         this.phoneStatus = { kind: 'error', text: res.message || 'Sin celular USB' };
       }
       return res;
     } catch (err) {
-      this.phoneStatus = { kind: 'error', text: err.message };
+      this.phoneStatus = { kind: 'error', text: err instanceof Error ? err.message : String(err) };
       return null;
     }
   }
@@ -399,13 +471,13 @@ class AppStore {
     this.saveSettings();
     const res = await configureCamera({ ...this.settings.camera });
     if (res?.ok && this.settings.camera.source === 'webcam') {
-      this.refreshWebcams().catch(() => { });
+      void this.refreshWebcams().catch(() => { });
     }
     return res;
   }
 
-  async switchCameraSource(nextSource) {
-    const src = nextSource === 'phone' ? 'phone' : 'webcam';
+  async switchCameraSource(nextSource: CameraConfig['source'] | string): Promise<void> {
+    const src: CameraConfig['source'] = nextSource === 'phone' ? 'phone' : 'webcam';
     if (this.settings.camera.source === src && this.cameraStatus.state === 'ready') return;
     audioEngine.playSfx('switch');
     this.settings.camera.source = src;
@@ -419,31 +491,36 @@ class AppStore {
     }
   }
 
-  setMirror(mirror) {
+  setMirror(mirror: boolean): void {
     audioEngine.playSfx('switch');
     this.settings.camera.mirror = Boolean(mirror);
     setCameraMirror(this.settings.camera.mirror);
     this.saveSettings();
   }
 
-  setPhoneTorch(enabled) {
+  setPhoneTorch(enabled: boolean): void {
     audioEngine.playSfx('switch');
     this.settings.camera.phoneTorch = Boolean(enabled);
     this.saveSettings();
     if (this.settings.camera.source === 'phone' && this.settings.camera.phoneFacing === 'back') {
-      this.applyCameraConfig();
+      void this.applyCameraConfig();
     }
   }
 
-  resetSettings() {
+  resetSettings(): void {
     this.settings = { ...DEFAULT_SETTINGS, camera: { ...DEFAULT_CAMERA } };
     this.saveSettings();
-    this.applyCameraConfig();
+    void this.applyCameraConfig();
     audioEngine.playSfx('switch');
   }
 
-  getStream() { return getCameraStream(); }
-  getStats() { return getCameraStats(); }
+  getStream(): MediaStream | null {
+    return getCameraStream();
+  }
+
+  getStats() {
+    return getCameraStats();
+  }
 }
 
 export const app = new AppStore();

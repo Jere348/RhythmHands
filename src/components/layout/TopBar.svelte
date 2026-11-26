@@ -1,5 +1,5 @@
 <script>
-  import Icon from '../ui/Icon.svelte';
+  import Icon from "../ui/Icon.svelte";
 
   let {
     showBrand = false,
@@ -13,7 +13,9 @@
   <header class="top-bar">
     {#if showBrand}
       <div class="brand-mini" id="top-brand">
-        <span class="brand-rhythm">RHYTHM</span><span class="brand-slash">//</span><span class="brand-hands">HANDS</span>
+        <span class="brand-rhythm">RHYTHM</span><span class="brand-slash"
+          >//</span
+        ><span class="brand-hands">HANDS</span>
       </div>
     {/if}
 
@@ -24,9 +26,12 @@
       type="button"
       aria-label="Música"
       title="Música"
-      onclick={(e) => { e.stopPropagation(); ontoggleaudio(); }}
+      onclick={(e) => {
+        e.stopPropagation();
+        ontoggleaudio();
+      }}
     >
-      <Icon name={muted ? 'mute' : 'volume'} size={18} />
+      <Icon name={muted ? "mute" : "volume"} size={18} />
       <span class="mini-eq" aria-hidden="true"><i></i><i></i><i></i></span>
     </button>
   </header>
@@ -52,14 +57,18 @@
     font-family: var(--font-display);
     font-size: var(--brand-size);
     font-weight: 800;
-    letter-spacing: 0.14em;
     display: inline-flex;
     gap: 4px;
     opacity: 0.85;
   }
 
-  .brand-slash { color: var(--cyan); }
-  .brand-hands { color: var(--muted); font-weight: 400; }
+  .brand-slash {
+    color: var(--cyan);
+  }
+  .brand-hands {
+    color: var(--muted);
+    font-weight: 400;
+  }
 
   .audio-btn {
     margin-left: auto;
@@ -73,7 +82,10 @@
     backdrop-filter: blur(var(--glass-blur));
     color: var(--text);
     cursor: pointer;
-    transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease, transform var(--dur-fast) ease;
+    transition:
+      border-color var(--dur-fast) ease,
+      background var(--dur-fast) ease,
+      transform var(--dur-fast) ease;
   }
 
   .audio-btn:hover {
@@ -100,7 +112,17 @@
     transform-origin: bottom;
     animation: eqBar 0.72s ease-in-out infinite alternate;
   }
-  .mini-eq i:nth-child(2) { animation-delay: 0.18s; background: var(--text); }
-  .mini-eq i:nth-child(3) { animation-delay: 0.34s; background: var(--crimson); }
-  .audio-btn.is-muted .mini-eq i { animation: none; transform: scaleY(0.2); background: var(--dim); }
+  .mini-eq i:nth-child(2) {
+    animation-delay: 0.18s;
+    background: var(--text);
+  }
+  .mini-eq i:nth-child(3) {
+    animation-delay: 0.34s;
+    background: var(--crimson);
+  }
+  .audio-btn.is-muted .mini-eq i {
+    animation: none;
+    transform: scaleY(0.2);
+    background: var(--dim);
+  }
 </style>

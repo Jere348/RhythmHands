@@ -1,23 +1,123 @@
-// Twin-Wing Acoustic Stage Renderer for 2-Finger Independent Melody Mode.
-// Uses bespoke architectural stage backdrop (assets/art/stage-bg.jpg) and pre-rasterized
-// SVG sprites (orb-left, orb-right, cursor-left, cursor-right, judge-*) — zero emojis.
-import { MELODY_TOL, sampleRibbonPitch } from './melody.js';
+import type { FingersState, HandSide } from './fingers.ts';
+import {
+  MELODY_TOL,
+  sampleRibbonPitch,
+  type MelodyFrameEvent,
+  type MelodyItem,
+  type MelodyOrbItem,
+  type MelodyRibbonItem,
+  type MelodySongMeta,
+} from './melody.ts';
+import type { CameraStats } from './hands.ts';
+
+export interface MelodySongInfo extends MelodySongMeta {
+  id: string;
+  title?: string;
+  artist?: string;
+  audio?: string | null;
+}
+
+export interface MelodyAudioVizHandle {
+  getBars: () => Array<{ value?: readonly (number | undefined)[] }>;
+  destroy: () => void;
+  style?: {
+    colorLow?: string;
+    colorMid?: string;
+    colorHigh?: string;
+    alpha?: number;
+    heightFrac?: number;
+  };
+}
+
+export interface MelodyRunState {
+  mode: 'melody';
+  song: MelodySongInfo;
+  diff: string;
+  speed: number;
+  score: number;
+  combo: number;
+  health: number;
+  end: number;
+  noAudio: boolean;
+  melodyItems?: MelodyItem[];
+  audioViz?: MelodyAudioVizHandle | null;
+}
+
+export interface MelodyCursorFinger {
+  active: boolean;
+  pitch: number;
+  tip?: { x: number; y: number };
+  lm?: ReadonlyArray<{ x: number; y: number; z?: number }>;
+}
+
+interface DustParticle {
+  x: number;
+  y: number;
+  v: number;
+  r: number;
+}
+
+interface BurstParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  max: number;
+  color: string;
+  size: number;
+}
+
+interface RingEffect {
+  x: number;
+  y: number;
+  color: string;
+  born: number;
+  r0: number;
+  r1: number;
+}
+
+interface TrailPoint {
+  y: number;
+  t: number;
+}
+
+interface RailFlash {
+  color: string;
+  y: number;
+  born: number;
+  big: boolean;
+}
+
+interface JudgeBadge {
+  key: 'perfect' | 'great' | 'good' | 'miss';
+  hand: HandSide;
+  born: number;
+}
+
+interface MilestoneBadge {
+  text: string;
+  born: number;
+}
 
 const FONT = "'Bahnschrift', 'DIN Condensed', 'Liberation Sans Narrow', 'Arial Narrow', sans-serif";
 const MONO = "'JetBrains Mono', 'DejaVu Sans Mono', monospace";
-const DIFF_NAME = { easy: 'FÁCIL', normal: 'MEDIO', hard: 'DIFÍCIL' };
-const MULT_COLOR = ['#e3e8f2', '#24e0ff', '#2ee6a8', '#f5c84c'];
-const HAND_STYLE = {
-  left:  { primary: '#24e0ff', soft: 'rgba(36, 224, 255,', label: 'CANAL IZQ' },
+const DIFF_NAME: Record<string, string> = { easy: 'FÁCIL', normal: 'MEDIO', hard: 'DIFÍCIL' };
+const MULT_COLOR = ['#e3e8f2', '#24e0ff', '#2ee6a8', '#f5c84c'] as const;
+
+const HAND_STYLE: Record<HandSide, { primary: string; soft: string; label: string }> = {
+  left: { primary: '#24e0ff', soft: 'rgba(36, 224, 255,', label: 'CANAL IZQ' },
   right: { primary: '#ff2e55', soft: 'rgba(255, 46, 85,', label: 'CANAL DER' },
 };
-const RATING_STYLE = {
+
+const RATING_STYLE: Record<JudgeBadge['key'], { text: string; color: string }> = {
   perfect: { text: 'PERFECT', color: '#f5c84c' },
-  great:   { text: 'GREAT',   color: '#2ee6a8' },
-  good:    { text: 'GOOD',    color: '#24e0ff' },
-  miss:    { text: 'MISS',    color: '#ff2e55' },
+  great: { text: 'GREAT', color: '#2ee6a8' },
+  good: { text: 'GOOD', color: '#24e0ff' },
+  miss: { text: 'MISS', color: '#ff2e55' },
 };
-const SPRITE_SPECS = [
+
+const SPRITE_SPECS: ReadonlyArray<readonly [string, string, number, number]> = [
   ['orb-left', 'orb-left', 128, 128],
   ['orb-right', 'orb-right', 128, 128],
   ['cursor-left', 'cursor-left', 96, 96],
@@ -27,72 +127,126 @@ const SPRITE_SPECS = [
   ['good', 'judge-good', 512, 140],
   ['miss', 'judge-miss', 512, 140],
 ];
-const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
-const STAFF_PITCHES = [0.14, 0.32, 0.50, 0.68, 0.86];
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const BONES: ReadonlyArray<readonly [number, number]> = [
+  [0, 1], [1, 2], [2, 3], [3, 4],
+  [0, 5], [5, 6], [6, 7], [7, 8],
+  [5, 9], [9, 10], [10, 11], [11, 12],
+  [9, 13], [13, 14], [14, 15], [15, 16],
+  [13, 17], [17, 18], [18, 19], [19, 20],
+  [0, 17],
+];
+
+const STAFF_PITCHES = [0.14, 0.32, 0.50, 0.68, 0.86] as const;
+const clamp = (v: number, min: number, max: number): number => Math.max(min, Math.min(max, v));
 
 export class MelodyRenderer {
-  constructor(canvas, video) {
+  private readonly c: HTMLCanvasElement;
+  private readonly g: CanvasRenderingContext2D;
+  private readonly video: HTMLVideoElement;
+
+  private mirror = true;
+  private sprites: Record<string, HTMLCanvasElement> = {};
+  private stageArt: HTMLImageElement | null = null;
+  private bg: HTMLCanvasElement | null = null;
+  private dust: DustParticle[];
+
+  private W = 0;
+  private H = 0;
+  private staffTop = 0;
+  private staffBot = 0;
+  private staffH = 0;
+  private leftOuterX = 0;
+  private leftHitX = 0;
+  private rightHitX = 0;
+  private rightOuterX = 0;
+  private wingW = 0;
+
+  private run: MelodyRunState | null = null;
+  private windowSec = 2.6;
+  private particles: BurstParticle[] = [];
+  private rings: RingEffect[] = [];
+  private trails: Record<HandSide, TrailPoint[]> = { left: [], right: [] };
+  private railFlash: Record<HandSide, RailFlash | null> = { left: null, right: null };
+  private judge: JudgeBadge | null = null;
+  private milestone: MilestoneBadge | null = null;
+  private lastMilestoneCombo = 0;
+  private shake = 0;
+  private redFlash = 0;
+  private lastCombo = 0;
+
+  constructor(canvas: HTMLCanvasElement, video: HTMLVideoElement) {
     this.c = canvas;
-    this.g = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not acquire 2D context for melody canvas');
+    this.g = ctx;
     this.video = video;
-    this.mirror = true;
-    this.sprites = {};
-    this.stageArt = null;
 
     for (const [key, file, w, h] of SPRITE_SPECS) {
       const img = new Image();
       img.onload = () => {
         const cv = document.createElement('canvas');
-        cv.width = w; cv.height = h;
-        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        cv.width = w;
+        cv.height = h;
+        cv.getContext('2d')?.drawImage(img, 0, 0, w, h);
         this.sprites[key] = cv;
       };
       img.src = `assets/sprites/${file}.svg`;
     }
 
     const bgImg = new Image();
-    bgImg.onload = () => { this.stageArt = bgImg; this.bg = this.makeBackdrop(); };
+    bgImg.onload = () => {
+      this.stageArt = bgImg;
+      this.bg = this.makeBackdrop();
+    };
     bgImg.src = 'assets/art/stage-bg.jpg';
 
     this.dust = Array.from({ length: 48 }, () => ({
-      x: Math.random(), y: Math.random(), v: 0.008 + Math.random() * 0.022, r: 0.7 + Math.random() * 1.4,
+      x: Math.random(),
+      y: Math.random(),
+      v: 0.008 + Math.random() * 0.022,
+      r: 0.7 + Math.random() * 1.4,
     }));
+
     addEventListener('resize', () => this.resize());
     this.resize();
   }
 
-  setMirror(mirror) { this.mirror = Boolean(mirror); }
-  mapX(x) { return this.mirror ? 1 - x : x; }
+  setMirror(mirror: boolean): void {
+    this.mirror = Boolean(mirror);
+  }
 
-  resize() {
+  private mapX(x: number): number {
+    return this.mirror ? 1 - x : x;
+  }
+
+  resize(): void {
     this.W = this.c.width = innerWidth;
     this.H = this.c.height = innerHeight;
-    const { W, H } = this;
-    this.staffTop = Math.max(158, H * 0.25);
-    this.staffBot = H * 0.92;
+    this.staffTop = Math.max(158, this.H * 0.25);
+    this.staffBot = this.H * 0.92;
     this.staffH = this.staffBot - this.staffTop;
 
-    this.leftOuterX = W * 0.03;
-    this.leftHitX = W * 0.425;
-    this.rightHitX = W * 0.575;
-    this.rightOuterX = W * 0.97;
+    this.leftOuterX = this.W * 0.03;
+    this.leftHitX = this.W * 0.425;
+    this.rightHitX = this.W * 0.575;
+    this.rightOuterX = this.W * 0.97;
     this.wingW = this.leftHitX - this.leftOuterX;
     this.bg = this.makeBackdrop();
   }
 
-  pitchToY(pitch) {
+  private pitchToY(pitch: number): number {
     return this.staffBot - clamp(pitch, 0, 1) * this.staffH;
   }
 
-  timeToX(hand, dt) {
+  private timeToX(hand: HandSide, dt: number): number {
     const frac = dt / this.windowSec;
     return hand === 'left'
       ? this.leftHitX - frac * this.wingW
       : this.rightHitX + frac * this.wingW;
   }
 
-  start(run) {
+  start(run: MelodyRunState): void {
     this.run = run;
     this.windowSec = 2.6 / (run.speed || 1);
     this.particles = [];
@@ -107,9 +261,12 @@ export class MelodyRenderer {
     this.lastCombo = 0;
   }
 
-  stop() { this.run = null; }
+  stop(): void {
+    this.run = null;
+  }
 
-  onEvent(ev) {
+  onEvent(ev: MelodyFrameEvent): void {
+    if (!this.run) return;
     const pnow = performance.now();
     const x = ev.hand === 'left' ? this.leftHitX : this.rightHitX;
     const y = this.pitchToY(ev.pitch);
@@ -129,7 +286,7 @@ export class MelodyRenderer {
         this.lastMilestoneCombo = combo;
         this.milestone = { text: `${combo} COMBO`, born: pnow };
       }
-    } else if (ev.kind === 'miss') {
+    } else {
       this.railFlash[ev.hand] = { color: '#ff2e55', y, born: pnow, big: false };
       this.judge = { key: 'miss', hand: ev.hand, born: pnow };
       this.redFlash = Math.max(this.redFlash, ev.isRibbon ? 0.22 : 0.42);
@@ -137,38 +294,44 @@ export class MelodyRenderer {
     }
   }
 
-  burst(x, y, color, n, speed) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2;
+  private burst(x: number, y: number, color: string, count: number, speed: number): void {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
       const v = speed * (0.25 + Math.random() * 0.75);
       this.particles.push({
-        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-        life: 0.25 + Math.random() * 0.38, max: 0.65, color, size: 1.8 + Math.random() * 3.0,
+        x,
+        y,
+        vx: Math.cos(angle) * v,
+        vy: Math.sin(angle) * v,
+        life: 0.25 + Math.random() * 0.38,
+        max: 0.65,
+        color,
+        size: 1.8 + Math.random() * 3.0,
       });
     }
   }
 
-  makeBackdrop() {
+  private makeBackdrop(): HTMLCanvasElement {
     const { W, H } = this;
     const cv = document.createElement('canvas');
-    cv.width = W; cv.height = H;
-    const g = cv.getContext('2d');
+    cv.width = Math.max(1, W);
+    cv.height = Math.max(1, H);
+    const g = cv.getContext('2d')!;
     g.fillStyle = '#07090d';
     g.fillRect(0, 0, W, H);
 
     if (this.stageArt) {
-      // Cover-fit architectural soundstage artwork
       const iw = this.stageArt.naturalWidth || 16;
       const ih = this.stageArt.naturalHeight || 9;
       const scale = Math.max(W / iw, H / ih);
-      const dw = iw * scale, dh = ih * scale;
+      const dw = iw * scale;
+      const dh = ih * scale;
       g.save();
       g.globalAlpha = 0.76;
       g.drawImage(this.stageArt, (W - dw) / 2, (H - dh) / 2, dw, dh);
       g.restore();
     }
 
-    // Editorial vignette so gameplay wings have maximum legibility
     const vig = g.createRadialGradient(W / 2, H * 0.52, H * 0.16, W / 2, H * 0.52, Math.max(W, H) * 0.72);
     vig.addColorStop(0, 'rgba(7, 9, 13, 0.56)');
     vig.addColorStop(0.65, 'rgba(7, 9, 13, 0.70)');
@@ -178,7 +341,7 @@ export class MelodyRenderer {
     return cv;
   }
 
-  chamfer(x, y, w, h, cut = 10) {
+  private chamfer(x: number, y: number, w: number, h: number, cut = 10): void {
     const g = this.g;
     g.beginPath();
     g.moveTo(x + cut, y);
@@ -192,12 +355,17 @@ export class MelodyRenderer {
     g.closePath();
   }
 
-  draw(now, dt, fingers, mult, stats) {
-    const run = this.run;
-    if (!run) return;
+  draw(
+    now: number,
+    dt: number,
+    fingers: Partial<Record<HandSide, MelodyCursorFinger>>,
+    mult: number,
+    stats: CameraStats | null | undefined,
+  ): void {
+    if (!this.run) return;
     const { g } = this;
-    const spb = 60 / run.song.bpm;
-    const off = run.song.offset || 0;
+    const spb = 60 / this.run.song.bpm;
+    const off = this.run.song.offset || 0;
     const beatPos = (now - off) / spb;
     const phase = beatPos - Math.floor(beatPos);
     const pulse = now > off ? Math.exp(-phase * 5) * (Math.floor(beatPos) % 4 === 0 ? 1 : 0.5) : 0;
@@ -221,7 +389,10 @@ export class MelodyRenderer {
     this.drawHud(now, pulse);
   }
 
-  updateFx(dt, fingers) {
+  private updateFx(
+    dt: number,
+    fingers: Partial<Record<HandSide, Pick<FingersState[HandSide], 'active' | 'pitch'>>>,
+  ): void {
     const pnow = performance.now();
     for (const p of this.particles) {
       p.x += p.vx * dt;
@@ -236,32 +407,32 @@ export class MelodyRenderer {
     this.shake = Math.max(0, this.shake - dt);
     this.redFlash = Math.max(0, this.redFlash - dt * 2.2);
 
-    for (const hand of ['left', 'right']) {
+    for (const hand of ['left', 'right'] as const) {
       const f = fingers?.[hand];
       const trail = this.trails[hand];
       if (f?.active) {
-        const y = this.pitchToY(f.pitch);
-        trail.push({ y, t: pnow });
-        while (trail.length > 24 || (trail.length && pnow - trail[0].t > 220)) trail.shift();
+        trail.push({ y: this.pitchToY(f.pitch), t: pnow });
+        while (trail.length > 24 || (trail.length && pnow - trail[0]!.t > 220)) trail.shift();
       } else if (trail.length) {
         trail.shift();
       }
     }
   }
 
-  drawStage(pulse) {
+  private drawStage(pulse: number): void {
     const { g, W, H, video } = this;
-    g.drawImage(this.bg, 0, 0);
+    if (this.bg) g.drawImage(this.bg, 0, 0);
 
-    // Subtle translucent live camera feed centered in negative space
-    if (video && video.readyState >= 2) {
+    if (video.readyState >= 2) {
       g.save();
       g.globalAlpha = 0.085;
       const ar = video.videoWidth / (video.videoHeight || 1);
-      const drawW = W, drawH = W / ar;
+      const drawW = W;
+      const drawH = W / ar;
       const dy = (H - drawH) / 2;
       if (this.mirror) {
-        g.translate(W, 0); g.scale(-1, 1);
+        g.translate(W, 0);
+        g.scale(-1, 1);
         g.drawImage(video, 0, dy, drawW, drawH);
       } else {
         g.drawImage(video, 0, dy, drawW, drawH);
@@ -269,9 +440,9 @@ export class MelodyRenderer {
       g.restore();
     }
 
-    // Restrained beat-synced architectural rim accents (cyan left, crimson right)
     g.save();
     g.globalCompositeOperation = 'lighter';
+
     const leftRim = g.createLinearGradient(0, 0, W * 0.28, 0);
     leftRim.addColorStop(0, `rgba(36, 224, 255, ${0.06 + pulse * 0.07})`);
     leftRim.addColorStop(1, 'rgba(36, 224, 255, 0)');
@@ -287,12 +458,14 @@ export class MelodyRenderer {
     g.fillStyle = 'rgba(220, 232, 248, 0.28)';
     for (const d of this.dust) {
       d.y -= d.v / 60;
-      if (d.y < 0) { d.y = 1; d.x = Math.random(); }
+      if (d.y < 0) {
+        d.y = 1;
+        d.x = Math.random();
+      }
       g.fillRect(d.x * W, d.y * H, d.r, d.r);
     }
 
-    // Real-time logarithmic audioMotion-analyzer horizon spectrum behind the wings
-    const audioBars = this.run?.audioViz?.getBars?.() || [];
+    const audioBars = this.run?.audioViz?.getBars?.() ?? [];
     const vizStyle = this.run?.audioViz?.style;
     if (audioBars.length) {
       const count = audioBars.length;
@@ -301,7 +474,6 @@ export class MelodyRenderer {
       const stepX = eqW / count;
       const barW = Math.max(2, stepX * 0.66);
       const maxH = H * (vizStyle?.heightFrac ?? 0.17);
-      const baseY = H;
       const grad = g.createLinearGradient(startX, 0, startX + eqW, 0);
       grad.addColorStop(0, vizStyle?.colorLow || '#24e0ff');
       grad.addColorStop(0.56, vizStyle?.colorMid || '#f5c84c');
@@ -309,29 +481,38 @@ export class MelodyRenderer {
       g.globalAlpha = vizStyle?.alpha ?? 0.42;
       g.fillStyle = grad;
       for (let i = 0; i < count; i++) {
-        const val = clamp(audioBars[i].value?.[0] || 0, 0, 1);
+        const val = clamp(audioBars[i]?.value?.[0] ?? 0, 0, 1);
         const bh = Math.max(2, val * maxH);
         const bx = startX + i * stepX + (stepX - barW) / 2;
-        g.fillRect(bx, baseY - bh, barW, bh);
+        g.fillRect(bx, H - bh, barW, bh);
       }
     }
+
     g.restore();
   }
 
-  drawWingsAndStaff(now, spb, off, pulse, fingers) {
+  private drawWingsAndStaff(
+    now: number,
+    spb: number,
+    off: number,
+    pulse: number,
+    fingers: Partial<Record<HandSide, Pick<FingersState[HandSide], 'active'>>>,
+  ): void {
     const { g, staffTop, staffBot, staffH, leftOuterX, leftHitX, rightHitX, rightOuterX, wingW } = this;
     const padY = 14;
 
-    for (const hand of ['left', 'right']) {
+    for (const hand of ['left', 'right'] as const) {
       const x0 = hand === 'left' ? leftOuterX : rightHitX;
       const st = HAND_STYLE[hand];
       const bgGrad = g.createLinearGradient(
-        hand === 'left' ? leftOuterX : rightOuterX, 0,
-        hand === 'left' ? leftHitX : rightHitX, 0,
+        hand === 'left' ? leftOuterX : rightOuterX,
+        0,
+        hand === 'left' ? leftHitX : rightHitX,
+        0,
       );
       bgGrad.addColorStop(0, 'rgba(10, 12, 18, 0.56)');
       bgGrad.addColorStop(0.86, 'rgba(13, 16, 24, 0.84)');
-      bgGrad.addColorStop(1, st.soft + '0.14)');
+      bgGrad.addColorStop(1, `${st.soft}0.14)`);
 
       this.chamfer(x0, staffTop - padY, wingW, staffH + padY * 2, 10);
       g.fillStyle = bgGrad;
@@ -340,11 +521,10 @@ export class MelodyRenderer {
       g.lineWidth = 1;
       g.stroke();
 
-      // 5 horizontal musical pitch guide lines
       for (let i = 0; i < STAFF_PITCHES.length; i++) {
-        const y = this.pitchToY(STAFF_PITCHES[i]);
+        const y = this.pitchToY(STAFF_PITCHES[i]!);
         const isMid = i === 2;
-        g.strokeStyle = isMid ? st.soft + '0.28)' : 'rgba(255,255,255,0.08)';
+        g.strokeStyle = isMid ? `${st.soft}0.28)` : 'rgba(255,255,255,0.08)';
         g.lineWidth = isMid ? 1.5 : 1;
         g.beginPath();
         g.moveTo(x0 + 10, y);
@@ -352,9 +532,8 @@ export class MelodyRenderer {
         g.stroke();
       }
 
-      // Precision monospace pitch markers on outer edge
       g.font = `600 10px ${MONO}`;
-      g.fillStyle = st.soft + '0.68)';
+      g.fillStyle = `${st.soft}0.68)`;
       g.textAlign = hand === 'left' ? 'left' : 'right';
       g.textBaseline = 'middle';
       const lx = hand === 'left' ? leftOuterX + 12 : rightOuterX - 12;
@@ -362,7 +541,6 @@ export class MelodyRenderer {
       g.fillText('MID', lx, this.pitchToY(0.50));
       g.fillText('LO', lx, this.pitchToY(0.14));
 
-      // Scrolling vertical beat/measure gridlines
       g.save();
       this.chamfer(x0, staffTop - padY, wingW, staffH + padY * 2, 10);
       g.clip();
@@ -382,19 +560,18 @@ export class MelodyRenderer {
       }
       g.restore();
 
-      // Active machined hit rail
       const hx = hand === 'left' ? leftHitX : rightHitX;
       const isTracked = Boolean(fingers?.[hand]?.active);
       g.save();
       g.globalCompositeOperation = 'lighter';
-      g.strokeStyle = st.soft + (isTracked ? `${0.20 + pulse * 0.18})` : '0.09)');
+      g.strokeStyle = `${st.soft}${isTracked ? `${0.20 + pulse * 0.18})` : '0.09)'}`;
       g.lineWidth = isTracked ? 10 + pulse * 5 : 5;
       g.beginPath();
       g.moveTo(hx, staffTop - padY);
       g.lineTo(hx, staffBot + padY);
       g.stroke();
 
-      g.strokeStyle = isTracked ? st.primary : st.soft + '0.40)';
+      g.strokeStyle = isTracked ? st.primary : `${st.soft}0.40)`;
       g.lineWidth = 2.5;
       g.beginPath();
       g.moveTo(hx, staffTop - padY);
@@ -405,20 +582,19 @@ export class MelodyRenderer {
       if (fl) {
         const age = (performance.now() - fl.born) / 1000;
         if (age < 0.24) {
-          const al = 1 - age / 0.24;
-          const rg = g.createRadialGradient(hx, fl.y, 2, hx, fl.y, fl.big ? 62 : 38);
+          const rad = fl.big ? 62 : 38;
+          const rg = g.createRadialGradient(hx, fl.y, 2, hx, fl.y, rad);
           rg.addColorStop(0, fl.color);
           rg.addColorStop(1, 'rgba(0,0,0,0)');
-          g.globalAlpha = al * 0.85;
+          g.globalAlpha = (1 - age / 0.24) * 0.85;
           g.fillStyle = rg;
           g.beginPath();
-          g.arc(hx, fl.y, fl.big ? 62 : 38, 0, Math.PI * 2);
+          g.arc(hx, fl.y, rad, 0, Math.PI * 2);
           g.fill();
         }
       }
       g.restore();
 
-      // Wing channel label
       g.font = `700 11px ${MONO}`;
       g.textAlign = hand === 'left' ? 'right' : 'left';
       g.textBaseline = 'bottom';
@@ -428,12 +604,11 @@ export class MelodyRenderer {
     g.textBaseline = 'alphabetic';
   }
 
-  drawMelodyItems(now, pulse) {
+  private drawMelodyItems(now: number, pulse: number): void {
     const { g } = this;
-    const items = this.run.melodyItems || [];
+    const items = this.run?.melodyItems ?? [];
     const maxFuture = this.windowSec + 0.15;
 
-    // 1. Harmonic bridge tethers for simultaneous dual-hand chords
     g.save();
     g.globalCompositeOperation = 'lighter';
     for (const item of items) {
@@ -441,6 +616,7 @@ export class MelodyRenderer {
       const dt = item.t - now;
       if (dt > maxFuture || dt < -0.1) continue;
       if (item.state === 'hit' && item.paired.state === 'hit') continue;
+
       const x1 = this.timeToX('left', dt);
       const y1 = this.pitchToY(item.pitch);
       const x2 = this.timeToX('right', dt);
@@ -450,6 +626,7 @@ export class MelodyRenderer {
       grad.addColorStop(0, `rgba(36, 224, 255, ${alpha})`);
       grad.addColorStop(0.5, `rgba(245, 200, 76, ${alpha * 1.1})`);
       grad.addColorStop(1, `rgba(255, 46, 85, ${alpha})`);
+
       g.strokeStyle = grad;
       g.lineWidth = 1.6;
       g.setLineDash([5, 5]);
@@ -461,32 +638,29 @@ export class MelodyRenderer {
     g.setLineDash([]);
     g.restore();
 
-    // 2. Ribbons and orbs clipped cleanly to each wing's outer border
-    for (const hand of ['left', 'right']) {
+    for (const hand of ['left', 'right'] as const) {
       g.save();
       const clipX = hand === 'left' ? this.leftOuterX : this.rightHitX - 28;
-      const clipW = this.wingW + 28;
       g.beginPath();
-      g.rect(clipX, this.staffTop - 28, clipW, this.staffH + 56);
+      g.rect(clipX, this.staffTop - 28, this.wingW + 28, this.staffH + 56);
       g.clip();
 
       for (const item of items) {
-        if (item.hand !== hand || item.kind !== 'ribbon') continue;
-        if (item.t - now > maxFuture || item.endT - now < -0.18) continue;
-        this.drawRibbon(item, now, pulse);
-      }
-      for (const item of items) {
-        if (item.hand !== hand || item.kind !== 'orb') continue;
-        if (item.state === 'hit') continue;
-        const dt = item.t - now;
-        if (dt > maxFuture || dt < -0.22) continue;
-        this.drawOrb(item, dt, pulse);
+        if (item.hand !== hand) continue;
+        if (item.kind === 'ribbon') {
+          if (item.t - now <= maxFuture && item.endT - now >= -0.18) {
+            this.drawRibbon(item, now, pulse);
+          }
+        } else if (item.state !== 'hit') {
+          const dt = item.t - now;
+          if (dt <= maxFuture && dt >= -0.22) this.drawOrb(item, dt, pulse);
+        }
       }
       g.restore();
     }
   }
 
-  drawRibbon(item, now, pulse) {
+  private drawRibbon(item: MelodyRibbonItem, now: number, pulse: number): void {
     const { g } = this;
     const st = HAND_STYLE[item.hand];
     const tStart = Math.max(item.t, now);
@@ -494,7 +668,7 @@ export class MelodyRenderer {
     if (tEnd <= tStart + 0.005) return;
 
     const steps = Math.max(8, Math.ceil((tEnd - tStart) / 0.025));
-    const pts = [];
+    const pts: Array<{ x: number; y: number }> = [];
     for (let i = 0; i <= steps; i++) {
       const t = tStart + ((tEnd - tStart) * i) / steps;
       pts.push({
@@ -503,10 +677,10 @@ export class MelodyRenderer {
       });
     }
 
-    const tracePath = () => {
+    const tracePath = (): void => {
       g.beginPath();
-      g.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+      g.moveTo(pts[0]!.x, pts[0]!.y);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i]!.x, pts[i]!.y);
     };
 
     const isHot = item.tracking;
@@ -515,15 +689,14 @@ export class MelodyRenderer {
     g.save();
     g.lineCap = 'round';
     g.lineJoin = 'round';
-
-    g.save();
     g.globalCompositeOperation = 'lighter';
+
     tracePath();
     g.strokeStyle = isHot
       ? `rgba(245, 200, 76, ${0.38 + pulse * 0.14})`
       : isActiveMissed
         ? 'rgba(255, 46, 85, 0.22)'
-        : st.soft + '0.24)';
+        : `${st.soft}0.24)`;
     g.lineWidth = isHot ? 32 : 24;
     g.stroke();
 
@@ -546,9 +719,9 @@ export class MelodyRenderer {
       this.burst(hx, hy, Math.random() < 0.5 ? '#f5c84c' : st.primary, 2, 210);
     }
 
-    const startPt = pts[0];
-    const endPt = pts[pts.length - 1];
-    for (const [pt, isHead] of [[startPt, item.t >= now - 0.02], [endPt, false]]) {
+    const startPt = pts[0]!;
+    const endPt = pts[pts.length - 1]!;
+    for (const [pt, isHead] of [[startPt, item.t >= now - 0.02], [endPt, false]] as const) {
       const r = isHead ? 11 : 8;
       g.save();
       g.translate(pt.x, pt.y);
@@ -567,10 +740,9 @@ export class MelodyRenderer {
       g.fillStyle = 'rgba(255, 255, 255, 0.78)';
       g.fillRect(px - 2, py - 2, 4, 4);
     }
-    g.restore();
   }
 
-  drawOrb(item, dt, pulse) {
+  private drawOrb(item: MelodyOrbItem, dt: number, pulse: number): void {
     const { g } = this;
     const st = HAND_STYLE[item.hand];
     const x = this.timeToX(item.hand, dt);
@@ -584,7 +756,7 @@ export class MelodyRenderer {
 
     if (!missed && dt > 0 && dt < 0.55) {
       const hx = item.hand === 'left' ? this.leftHitX : this.rightHitX;
-      g.strokeStyle = st.soft + `${(1 - dt / 0.55) * 0.38})`;
+      g.strokeStyle = `${st.soft}${(1 - dt / 0.55) * 0.38})`;
       g.lineWidth = 1.6;
       g.beginPath();
       g.moveTo(x, y);
@@ -611,12 +783,15 @@ export class MelodyRenderer {
     g.restore();
   }
 
-  drawFingerCursors(fingers, pulse) {
+  private drawFingerCursors(
+    fingers: Partial<Record<HandSide, Pick<FingersState[HandSide], 'active' | 'pitch'>>>,
+    pulse: number,
+  ): void {
     const { g } = this;
     const pnow = performance.now();
     const tolPx = MELODY_TOL.perfect * this.staffH;
 
-    for (const hand of ['left', 'right']) {
+    for (const hand of ['left', 'right'] as const) {
       const f = fingers?.[hand];
       const st = HAND_STYLE[hand];
       const hx = hand === 'left' ? this.leftHitX : this.rightHitX;
@@ -630,24 +805,23 @@ export class MelodyRenderer {
         g.globalCompositeOperation = 'lighter';
         for (let i = 1; i < trail.length; i++) {
           const a = i / trail.length;
-          const ageFrac = clamp(1 - (pnow - trail[i].t) / 220, 0, 1);
+          const ageFrac = clamp(1 - (pnow - trail[i]!.t) / 220, 0, 1);
           const xPrev = hx - dir * ((1 - (i - 1) / trail.length) * 34);
           const xCur = hx - dir * ((1 - a) * 34);
-          g.strokeStyle = st.soft + `${a * ageFrac * 0.58})`;
+          g.strokeStyle = `${st.soft}${a * ageFrac * 0.58})`;
           g.lineWidth = Math.max(2, a * 10);
           g.lineCap = 'round';
           g.beginPath();
-          g.moveTo(xPrev, trail[i - 1].y);
-          g.lineTo(xCur, trail[i].y);
+          g.moveTo(xPrev, trail[i - 1]!.y);
+          g.lineTo(xCur, trail[i]!.y);
           g.stroke();
         }
         g.restore();
       }
 
-      // Precision vertical catch bracket showing exact PERFECT zone
       g.save();
-      g.fillStyle = st.soft + (active ? '0.13)' : '0.05)');
-      g.strokeStyle = st.soft + (active ? '0.50)' : '0.20)');
+      g.fillStyle = `${st.soft}${active ? '0.13)' : '0.05)'}`;
+      g.strokeStyle = `${st.soft}${active ? '0.50)' : '0.20)'}`;
       g.lineWidth = 1.2;
       g.fillRect(hx - 10, y - tolPx, 20, tolPx * 2);
       g.strokeRect(hx - 10, y - tolPx, 20, tolPx * 2);
@@ -672,12 +846,12 @@ export class MelodyRenderer {
         }
       } else {
         g.setLineDash([4, 4]);
-        g.strokeStyle = st.soft + '0.55)';
+        g.strokeStyle = `${st.soft}0.55)`;
         g.lineWidth = 1.8;
         g.strokeRect(hx - 14, y - 14, 28, 28);
         g.setLineDash([]);
         g.font = `700 10px ${MONO}`;
-        g.fillStyle = st.soft + '0.85)';
+        g.fillStyle = `${st.soft}0.85)`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.fillText(hand === 'left' ? 'L' : 'R', hx, y);
@@ -687,7 +861,7 @@ export class MelodyRenderer {
     g.textBaseline = 'alphabetic';
   }
 
-  drawFx() {
+  private drawFx(): void {
     const { g } = this;
     const pnow = performance.now();
     g.save();
@@ -712,15 +886,16 @@ export class MelodyRenderer {
     g.restore();
   }
 
-  drawCenterBridge(now, mult, pulse) {
-    const { g, W, H, staffTop, staffBot } = this;
+  private drawCenterBridge(now: number, mult: number, pulse: number): void {
     const run = this.run;
+    if (!run) return;
+    const { g, W, H, staffTop, staffBot } = this;
     const cx = W / 2;
     const cy = staffTop + (staffBot - staffTop) * 0.46;
     const pnow = performance.now();
 
     const R = Math.min(44, W * 0.035);
-    const mcol = MULT_COLOR[mult - 1];
+    const mcol = MULT_COLOR[mult - 1] ?? MULT_COLOR[0]!;
     g.save();
     g.beginPath();
     g.arc(cx, cy, R, 0, Math.PI * 2);
@@ -729,6 +904,7 @@ export class MelodyRenderer {
     g.lineWidth = 6;
     g.strokeStyle = 'rgba(255, 255, 255, 0.10)';
     g.stroke();
+
     const fill = mult === 4 ? 1 : (run.combo % 10) / 10;
     g.beginPath();
     g.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + fill * Math.PI * 2);
@@ -752,7 +928,6 @@ export class MelodyRenderer {
       g.fillText('COMBO', cx, cy + R + 50);
     }
 
-    // Crisp arcade sprite judgement plate
     if (this.judge) {
       const age = (pnow - this.judge.born) / 1000;
       if (age < 0.52) {
@@ -765,7 +940,7 @@ export class MelodyRenderer {
           const jh = jw * (140 / 512);
           g.drawImage(spr, cx - jw / 2, jy - jh / 2, jw, jh);
         } else {
-          const rs = RATING_STYLE[this.judge.key] || RATING_STYLE.good;
+          const rs = RATING_STYLE[this.judge.key];
           g.font = `800 ${Math.round(26 * scale)}px ${FONT}`;
           g.fillStyle = rs.color;
           g.fillText(rs.text, cx, jy);
@@ -820,7 +995,10 @@ export class MelodyRenderer {
     g.textBaseline = 'alphabetic';
   }
 
-  drawCameraPip(fingers, stats) {
+  private drawCameraPip(
+    fingers: Partial<Record<HandSide, MelodyCursorFinger>>,
+    stats: CameraStats | null | undefined,
+  ): void {
     const { g, W, video } = this;
     const w = Math.min(W * 0.165, 212);
     const ar = video.videoWidth ? video.videoHeight / video.videoWidth : 9 / 16;
@@ -841,12 +1019,12 @@ export class MelodyRenderer {
 
     if (video.readyState >= 2) {
       g.save();
+      g.globalAlpha = 0.88;
       if (this.mirror) {
-        g.translate(x + w, y); g.scale(-1, 1);
-        g.globalAlpha = 0.88;
+        g.translate(x + w, y);
+        g.scale(-1, 1);
         g.drawImage(video, 0, 0, w, h);
       } else {
-        g.globalAlpha = 0.88;
         g.drawImage(video, x, y, w, h);
       }
       g.restore();
@@ -860,17 +1038,17 @@ export class MelodyRenderer {
       g.fillText('TECLADO: W/S · ARRIBA/ABAJO', x + w / 2, y + h / 2);
     }
 
-    for (const hand of ['left', 'right']) {
+    for (const hand of ['left', 'right'] as const) {
       const f = fingers?.[hand];
       const st = HAND_STYLE[hand];
       if (!f?.active) continue;
       if (f.lm) {
-        g.strokeStyle = st.soft + '0.45)';
+        g.strokeStyle = `${st.soft}0.45)`;
         g.lineWidth = 1.2;
         g.beginPath();
         for (const [a, b] of BONES) {
-          g.moveTo(x + this.mapX(f.lm[a].x) * w, y + f.lm[a].y * h);
-          g.lineTo(x + this.mapX(f.lm[b].x) * w, y + f.lm[b].y * h);
+          g.moveTo(x + this.mapX(f.lm[a]!.x) * w, y + f.lm[a]!.y * h);
+          g.lineTo(x + this.mapX(f.lm[b]!.x) * w, y + f.lm[b]!.y * h);
         }
         g.stroke();
       }
@@ -907,12 +1085,12 @@ export class MelodyRenderer {
     }
   }
 
-  drawHud(now, pulse) {
-    const { g, W } = this;
+  private drawHud(now: number, pulse: number): void {
     const run = this.run;
+    if (!run) return;
+    const { g, W } = this;
     g.textBaseline = 'alphabetic';
 
-    // Top-left score chassis
     this.chamfer(20, 14, 300, 88, 10);
     g.fillStyle = 'rgba(12, 14, 20, 0.86)';
     g.fill();
@@ -931,8 +1109,8 @@ export class MelodyRenderer {
     g.font = `800 42px ${MONO}`;
     g.fillText(String(Math.round(run.score)).padStart(7, '0'), 34, 84);
 
-    // Top-right integrity & progress chassis
-    const boxW = 290, boxX = W - boxW - 20;
+    const boxW = 290;
+    const boxX = W - boxW - 20;
     this.chamfer(boxX, 14, boxW, 88, 10);
     g.fillStyle = 'rgba(12, 14, 20, 0.86)';
     g.fill();
@@ -951,7 +1129,10 @@ export class MelodyRenderer {
     g.fillText('ESC SALIR', boxX + boxW - 16, 36);
 
     const segs = 20;
-    const barX = boxX + 16, barY = 45, barW = boxW - 32, barH = 18;
+    const barX = boxX + 16;
+    const barY = 45;
+    const barW = boxW - 32;
+    const barH = 18;
     const segW = barW / segs;
     const lit = Math.ceil(clamp(run.health, 0, 100) / 100 * segs);
     for (let i = 0; i < segs; i++) {
@@ -974,7 +1155,7 @@ export class MelodyRenderer {
       g.textAlign = 'center';
       g.font = `600 11px ${MONO}`;
       g.fillStyle = '#f5c84c';
-      g.fillText(`SIN AUDIO: agrega ${run.song.audio} en songs/${run.song.id}/ (metrónomo activo)`, W / 2, 134);
+      g.fillText(`SIN AUDIO: agrega ${run.song.audio ?? 'audio'} en songs/${run.song.id}/ (metrónomo activo)`, W / 2, 134);
     }
   }
 }

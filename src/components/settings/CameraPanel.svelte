@@ -3,7 +3,7 @@
   import Button from "../ui/Button.svelte";
   import PillGroup from "../ui/PillGroup.svelte";
   import ToggleSwitch from "../ui/ToggleSwitch.svelte";
-  import { app } from "../../stores/app.svelte.js";
+  import { app } from "../../stores/app.svelte.ts";
   import { audioEngine } from "../../engine/audio.ts";
 
   let previewVideoEl = $state(null);
@@ -356,7 +356,6 @@
     font-family: var(--font-display);
     font-size: 1.15rem;
     font-weight: 800;
-    letter-spacing: 0.14em;
     color: var(--text);
   }
 
@@ -439,7 +438,6 @@
     font-family: var(--font-mono);
     font-size: 0.7rem;
     font-weight: 700;
-    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
   }

@@ -46,7 +46,6 @@
       background var(--dur-fast) ease,
       border-color var(--dur-fast) ease,
       color var(--dur-fast) ease,
-      box-shadow var(--dur-fast) ease,
       filter var(--dur-fast) ease;
   }
 
@@ -69,7 +68,6 @@
   .variant-start:hover:not(:disabled) {
     transform: scale(1.06);
     border-color: var(--cyan);
-    box-shadow: var(--btn-start-shadow);
   }
 
   .variant-launch {
@@ -80,12 +78,10 @@
     color: #ffffff;
     font-size: 1.22rem;
     letter-spacing: 0.14em;
-    box-shadow: var(--btn-launch-shadow);
   }
   .variant-launch:hover:not(:disabled) {
     transform: translateY(-2px) scale(1.03);
     filter: brightness(1.08);
-    box-shadow: var(--btn-launch-shadow-hover);
   }
 
   .variant-primary {
@@ -129,12 +125,6 @@
     font-size: 0.94rem;
     font-weight: 700;
     letter-spacing: 0.1em;
-  }
-  .variant-back:hover:not(:disabled) {
-    transform: translateX(-4px);
-    color: var(--text);
-    border-color: var(--line-bright);
-    background: rgba(255, 255, 255, 0.1);
   }
 
   /* Round icon-only button */

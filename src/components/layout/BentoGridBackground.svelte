@@ -11,6 +11,7 @@
     cornerRadius?: number;
     baseAlpha?: number;
     peakAlpha?: number;
+    visible?: boolean;
   }
 
   let {
@@ -22,6 +23,7 @@
     cornerRadius = 0,
     baseAlpha = 0.045,
     peakAlpha = 0.85,
+    visible = true,
   }: Props = $props();
 
   let canvas = $state<HTMLCanvasElement | null>(null);
@@ -53,6 +55,10 @@
 
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
+      if (!visible) {
+        ctx!.clearRect(0, 0, w, h);
+        return;
+      }
 
       const { pulse, count: seed } = audioEngine.updateBeat(now);
 
@@ -116,7 +122,7 @@
     position: fixed;
     inset: 0;
     z-index: 0;
-    background: var(--bg);
+    background: transparent;
     pointer-events: none;
     overflow: hidden;
   }

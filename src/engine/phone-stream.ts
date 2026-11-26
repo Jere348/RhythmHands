@@ -1,58 +1,116 @@
-// Renderer-side WebCodecs H.264 decoder for the Electron ADB phone camera bridge.
-// Decodes raw H.264 Annex-B packets from scrcpy-server at 60-120+ FPS into:
-//   1) A real MediaStream (via MediaStreamTrackGenerator) for <video> rendering & preview
-//   2) Direct low-latency VideoFrame delivery to MediaPipe (uncapped by 60Hz display vsync)
+export interface PhoneCameraMeta {
+  width?: number;
+  height?: number;
+}
 
-const HEX = (b) => b.toString(16).padStart(2, '0');
+export interface PhoneH264Packet {
+  data: Uint8Array | ArrayBuffer;
+  isConfig?: boolean;
+  isKeyFrame?: boolean;
+  ptsUs?: number;
+}
 
-// Finds the first H.264 SPS NAL unit (type 7) inside an Annex-B buffer and builds "avc1.PPCCLL".
-export function parseH264CodecFromAnnexB(bytes) {
+export interface PhoneCameraStartOptions {
+  cameraId?: string;
+  facing?: 'front' | 'back' | string;
+  targetFps?: 'max' | number;
+  rotation?: number;
+  torch?: boolean;
+}
+
+export interface PhoneCameraStreamInfo {
+  cancelled?: boolean;
+  width?: number;
+  height?: number;
+  deviceName?: string;
+  cameraId?: string;
+  facing?: string;
+  requestedFps?: number;
+  highSpeed?: boolean;
+  torch?: boolean;
+}
+
+export interface PhoneCameraProbeResult {
+  adbAvailable: boolean;
+  status: string;
+  devices: unknown[];
+  cameras: unknown[];
+  message?: string;
+}
+
+export interface PhoneCameraBridgeApi {
+  probe: () => Promise<PhoneCameraProbeResult>;
+  start: (opts: PhoneCameraStartOptions) => Promise<PhoneCameraStreamInfo>;
+  stop: () => Promise<void>;
+  onMeta: (cb: (meta: PhoneCameraMeta) => void) => () => void;
+  onPacket: (cb: (packet: PhoneH264Packet) => void) => () => void;
+  onStatus: (cb: (status: unknown) => void) => () => void;
+}
+
+export interface PhoneCameraStreamOptions {
+  onFrame?: (frame: VideoFrame, now: number) => void;
+  onStatus?: (status: unknown) => void;
+  onError?: (err: unknown) => void;
+}
+
+export interface StartedPhoneStream {
+  cancelled?: boolean;
+  stream?: MediaStream;
+  info?: PhoneCameraStreamInfo;
+}
+
+declare global {
+  interface Window {
+    rhythmHands?: {
+      phoneCamera?: PhoneCameraBridgeApi;
+    };
+  }
+}
+
+const HEX = (b: number): string => b.toString(16).padStart(2, '0');
+
+export function parseH264CodecFromAnnexB(bytes: Uint8Array | null | undefined): string | null {
   if (!bytes || bytes.length < 7) return null;
   for (let i = 0; i < bytes.length - 6; i++) {
     let startLen = 0;
-    if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 1) {
-      startLen = 3;
-    } else if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 0 && bytes[i + 3] === 1) {
-      startLen = 4;
-    }
+    if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 1) startLen = 3;
+    else if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 0 && bytes[i + 3] === 1) startLen = 4;
     if (!startLen) continue;
+
     const nalStart = i + startLen;
     if (nalStart + 3 >= bytes.length) break;
-    const nalType = bytes[nalStart] & 0x1f;
-    if (nalType === 7) {
-      const profile = bytes[nalStart + 1];
-      const compat = bytes[nalStart + 2];
-      const level = bytes[nalStart + 3];
-      return `avc1.${HEX(profile)}${HEX(compat)}${HEX(level)}`;
+    if ((bytes[nalStart]! & 0x1f) === 7) {
+      return `avc1.${HEX(bytes[nalStart + 1]!)}${HEX(bytes[nalStart + 2]!)}${HEX(bytes[nalStart + 3]!)}`;
     }
     i = nalStart;
   }
   return null;
 }
 
-export function hasSpsNal(bytes) {
+export function hasSpsNal(bytes: Uint8Array | null | undefined): boolean {
   return parseH264CodecFromAnnexB(bytes) !== null;
 }
 
-export function concatBytes(a, b) {
+export function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
   const out = new Uint8Array(a.byteLength + b.byteLength);
   out.set(a, 0);
   out.set(b, a.byteLength);
   return out;
 }
 
-export function isPhoneCameraSupported() {
+export function isPhoneCameraSupported(): boolean {
   return Boolean(
     typeof window !== 'undefined'
     && window.rhythmHands?.phoneCamera
     && typeof VideoDecoder !== 'undefined'
     && typeof EncodedVideoChunk !== 'undefined'
+    //@ts-ignore
     && typeof MediaStreamTrackGenerator !== 'undefined',
   );
 }
 
-export async function probePhoneCamera() {
-  const api = typeof window !== 'undefined' ? window.rhythmHands?.phoneCamera : null;
+export async function probePhoneCamera(): Promise<PhoneCameraProbeResult> {
+  const api = typeof window !== 'undefined' ? window.rhythmHands?.phoneCamera : undefined;
   if (!api) {
     return {
       adbAvailable: false,
@@ -66,60 +124,64 @@ export async function probePhoneCamera() {
 }
 
 export class PhoneCameraStream {
-  constructor({ onFrame, onStatus, onError } = {}) {
+  private readonly onFrame?: (frame: VideoFrame, now: number) => void;
+  private readonly onStatus?: (status: unknown) => void;
+  private readonly onError?: (err: unknown) => void;
+
+  private decoder: VideoDecoder | null = null;
+  //@ts-ignore
+  private generator: MediaStreamTrackGenerator<'video'> | null = null;
+  private writer: WritableStreamDefaultWriter<VideoFrame> | null = null;
+  private stream: MediaStream | null = null;
+  private unsubs: Array<() => void> = [];
+
+  private meta: PhoneCameraMeta | null = null;
+  private configBytes: Uint8Array | null = null;
+  private configuredCodec: string | null = null;
+  private waitingForKeyFrame = true;
+  private writingToStream = false;
+  private stopped = false;
+
+  private frameTimes: number[] = [];
+  private width = 0;
+  private height = 0;
+
+  private pendingFrame: { frame: VideoFrame; now: number } | null = null;
+  private dispatchScheduled = false;
+  private channel: MessageChannel | null = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
+  private firstFrameResolve: (() => void) | null = null;
+
+  constructor({ onFrame, onStatus, onError }: PhoneCameraStreamOptions = {}) {
     this.onFrame = onFrame;
     this.onStatus = onStatus;
     this.onError = onError;
 
-    this.decoder = null;
-    this.generator = null;
-    this.writer = null;
-    this.stream = null;
-    this.unsubs = [];
-
-    this.meta = null;
-    this.configBytes = null;
-    this.configuredCodec = null;
-    this.waitingForKeyFrame = true;
-    this.writingToStream = false;
-    this.stopped = false;
-
-    this.frameTimes = [];
-    this.measuredFps = 0;
-    this.width = 0;
-    this.height = 0;
-
-    // Latest-frame slot for MediaPipe so 120+ FPS never queues stale frames.
-    this.pendingFrame = null;
-    this.dispatchScheduled = false;
-    this.channel = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
     if (this.channel) {
       this.channel.port1.onmessage = () => this.drainPendingFrame();
     }
-
-    this.firstFrameResolve = null;
   }
 
-  getFps() {
+  getFps(): number {
     const now = performance.now();
-    while (this.frameTimes.length && now - this.frameTimes[0] > 1000) this.frameTimes.shift();
+    while (this.frameTimes.length && now - this.frameTimes[0]! > 1000) this.frameTimes.shift();
     return this.frameTimes.length;
   }
 
-  async start(opts = {}) {
+  async start(opts: PhoneCameraStartOptions = {}): Promise<StartedPhoneStream> {
     if (!isPhoneCameraSupported()) {
       throw new Error('Tu entorno no soporta el puente de cámara USB del celular (requiere Electron con WebCodecs).');
     }
 
-    const api = window.rhythmHands.phoneCamera;
+    const api = window.rhythmHands!.phoneCamera!;
     this.stopped = false;
     this.meta = null;
     this.configBytes = null;
     this.configuredCodec = null;
     this.waitingForKeyFrame = true;
     this.frameTimes = [];
-    this.measuredFps = 0;
 
+    //? MediaStreamTrackGenerator is a experimental API
+    //@ts-ignore
     this.generator = new MediaStreamTrackGenerator({ kind: 'video' });
     this.writer = this.generator.writable.getWriter();
     this.stream = new MediaStream([this.generator]);
@@ -133,11 +195,10 @@ export class PhoneCameraStream {
       },
     });
 
-    const firstFramePromise = new Promise((resolve) => {
+    const firstFramePromise = new Promise<void>((resolve) => {
       this.firstFrameResolve = resolve;
     });
 
-    // Subscribe BEFORE starting so the initial SPS/PPS config packet is never missed.
     this.unsubs.push(
       api.onMeta((meta) => {
         if (this.stopped) return;
@@ -146,27 +207,25 @@ export class PhoneCameraStream {
         this.height = meta.height || this.height;
       }),
       api.onPacket((packet) => {
-        if (this.stopped) return;
-        this.handlePacket(packet);
+        if (!this.stopped) this.handlePacket(packet);
       }),
       api.onStatus((status) => {
-        if (this.stopped) return;
-        this.onStatus?.(status);
+        if (!this.stopped) this.onStatus?.(status);
       }),
     );
 
-    let info;
     try {
-      info = await api.start(opts);
+      const info = await api.start(opts);
       if (!info || info.cancelled) {
         await this.stop();
         return { cancelled: true };
       }
-      // Wait briefly for the first decoded frame so <video> dimensions & MediaPipe are immediately live.
+
       await Promise.race([
         firstFramePromise,
-        new Promise((resolve) => setTimeout(resolve, 3500)),
+        new Promise<void>((resolve) => setTimeout(resolve, 3500)),
       ]);
+
       return {
         stream: this.stream,
         info: {
@@ -181,12 +240,13 @@ export class PhoneCameraStream {
     }
   }
 
-  configureDecoder(codecHint) {
+  private configureDecoder(codecHint: string | null): void {
     if (!this.decoder || this.decoder.state === 'closed') return;
     const codec = codecHint || 'avc1.640028';
     const codedWidth = this.meta?.width || undefined;
     const codedHeight = this.meta?.height || undefined;
     if (this.configuredCodec === codec && this.decoder.state === 'configured') return;
+
     try {
       this.decoder.configure({
         codec,
@@ -196,8 +256,7 @@ export class PhoneCameraStream {
         hardwareAcceleration: 'prefer-hardware',
       });
       this.configuredCodec = codec;
-    } catch (err) {
-      console.warn('[PhoneCameraStream] Fallback codec avc1.42001f tras fallo con', codec, err);
+    } catch {
       this.decoder.configure({
         codec: 'avc1.42001f',
         codedWidth,
@@ -208,43 +267,38 @@ export class PhoneCameraStream {
     }
   }
 
-  handlePacket(packet) {
+  private handlePacket(packet: PhoneH264Packet): void {
     if (!this.decoder || this.decoder.state === 'closed' || !packet?.data?.byteLength) return;
     const bytes = packet.data instanceof Uint8Array ? packet.data : new Uint8Array(packet.data);
 
     if (packet.isConfig) {
       this.configBytes = bytes;
-      const detectedCodec = parseH264CodecFromAnnexB(bytes);
-      this.configureDecoder(detectedCodec || this.configuredCodec);
+      this.configureDecoder(parseH264CodecFromAnnexB(bytes) || this.configuredCodec);
       this.waitingForKeyFrame = true;
       return;
     }
 
     if (this.decoder.state !== 'configured') {
       const inlineCodec = parseH264CodecFromAnnexB(bytes);
-      if (!inlineCodec && !this.configBytes) return;
-      this.configureDecoder(inlineCodec || parseH264CodecFromAnnexB(this.configBytes));
+      const configCodec = parseH264CodecFromAnnexB(this.configBytes);
+      if (!inlineCodec && !configCodec) return;
+      this.configureDecoder(inlineCodec || configCodec);
     }
 
-    if (this.waitingForKeyFrame && !packet.isKeyFrame) {
-      return;
-    }
-
-    // Drop backlog cleanly only if decoder falls severely behind, then resync at next keyframe.
+    if (this.waitingForKeyFrame && !packet.isKeyFrame) return;
     if (this.decoder.decodeQueueSize > 8 && !packet.isKeyFrame) {
       this.waitingForKeyFrame = true;
       return;
     }
 
-    let chunkData = bytes;
-    if (packet.isKeyFrame && this.configBytes && !hasSpsNal(bytes)) {
-      chunkData = concatBytes(this.configBytes, bytes);
-    }
+    const chunkData = packet.isKeyFrame && this.configBytes && !hasSpsNal(bytes)
+      ? concatBytes(this.configBytes, bytes)
+      : bytes;
 
     try {
       this.decoder.decode(new EncodedVideoChunk({
         type: packet.isKeyFrame ? 'key' : 'delta',
-        timestamp: Number.isFinite(packet.ptsUs) ? packet.ptsUs : Math.round(performance.now() * 1000),
+        timestamp: Number.isFinite(packet.ptsUs) ? packet.ptsUs! : Math.round(performance.now() * 1000),
         data: chunkData,
       }));
       if (packet.isKeyFrame) this.waitingForKeyFrame = false;
@@ -254,7 +308,7 @@ export class PhoneCameraStream {
     }
   }
 
-  handleDecodedFrame(frame) {
+  private handleDecodedFrame(frame: VideoFrame): void {
     if (this.stopped) {
       frame.close();
       return;
@@ -262,8 +316,7 @@ export class PhoneCameraStream {
 
     const now = performance.now();
     this.frameTimes.push(now);
-    while (this.frameTimes.length && now - this.frameTimes[0] > 1000) this.frameTimes.shift();
-    this.measuredFps = this.frameTimes.length;
+    while (this.frameTimes.length && now - this.frameTimes[0]! > 1000) this.frameTimes.shift();
     this.width = frame.displayWidth || frame.codedWidth || this.width;
     this.height = frame.displayHeight || frame.codedHeight || this.height;
 
@@ -273,21 +326,19 @@ export class PhoneCameraStream {
       resolve();
     }
 
-    // 1. Feed MediaStreamTrackGenerator without queuing stale frames.
     if (this.writer && !this.writingToStream) {
       try {
         const forStream = frame.clone();
         this.writingToStream = true;
         this.writer.write(forStream)
-          .catch(() => { try { forStream.close(); } catch {} })
+          .catch(() => { try { forStream.close(); } catch { } })
           .finally(() => { this.writingToStream = false; });
-      } catch {}
+      } catch { }
     }
 
-    // 2. Deliver latest decoded frame directly to MediaPipe (supports >60 FPS even on 60Hz screens).
     if (this.onFrame) {
       if (this.pendingFrame) {
-        try { this.pendingFrame.frame.close(); } catch {}
+        try { this.pendingFrame.frame.close(); } catch { }
       }
       this.pendingFrame = { frame, now };
       if (!this.dispatchScheduled) {
@@ -300,7 +351,7 @@ export class PhoneCameraStream {
     }
   }
 
-  drainPendingFrame() {
+  private drainPendingFrame(): void {
     this.dispatchScheduled = false;
     const item = this.pendingFrame;
     this.pendingFrame = null;
@@ -308,11 +359,11 @@ export class PhoneCameraStream {
     try {
       if (!this.stopped) this.onFrame?.(item.frame, item.now);
     } finally {
-      try { item.frame.close(); } catch {}
+      try { item.frame.close(); } catch { }
     }
   }
 
-  async stop() {
+  async stop(): Promise<void> {
     this.stopped = true;
     if (this.firstFrameResolve) {
       const resolve = this.firstFrameResolve;
@@ -320,30 +371,27 @@ export class PhoneCameraStream {
       resolve();
     }
     while (this.unsubs.length) {
-      const off = this.unsubs.pop();
-      try { off?.(); } catch {}
+      try { this.unsubs.pop()?.(); } catch { }
     }
     if (this.pendingFrame) {
-      try { this.pendingFrame.frame.close(); } catch {}
+      try { this.pendingFrame.frame.close(); } catch { }
       this.pendingFrame = null;
     }
     if (this.decoder) {
-      try {
-        if (this.decoder.state !== 'closed') this.decoder.close();
-      } catch {}
+      try { if (this.decoder.state !== 'closed') this.decoder.close(); } catch { }
       this.decoder = null;
     }
     if (this.writer) {
-      try { await this.writer.close(); } catch {}
+      try { await this.writer.close(); } catch { }
       this.writer = null;
     }
     if (this.generator) {
-      try { this.generator.stop(); } catch {}
+      try { this.generator.stop(); } catch { }
       this.generator = null;
     }
     this.stream = null;
     if (window.rhythmHands?.phoneCamera) {
-      await window.rhythmHands.phoneCamera.stop().catch(() => {});
+      await window.rhythmHands.phoneCamera.stop().catch(() => { });
     }
   }
 }

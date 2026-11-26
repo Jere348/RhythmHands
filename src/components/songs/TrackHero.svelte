@@ -3,7 +3,7 @@
   import Button from "../ui/Button.svelte";
   import PillGroup from "../ui/PillGroup.svelte";
   import BasicVisualizer from "../ui/BasicVisualizer.svelte";
-  import { diffLabel, diffLevel } from "../../stores/app.svelte.js";
+  import { diffLabel, diffLevel } from "../../stores/app.svelte.ts";
 
   import { audioEngine } from "../../engine/audio.ts";
   import { previewViz, VIZ_AUDIO_GAIN } from "../../theme/vis.ts";
@@ -217,7 +217,6 @@
     font-family: var(--font-display);
     font-size: var(--song-title-size);
     font-weight: 800;
-    letter-spacing: 0.04em;
     line-height: 1.02;
   }
 

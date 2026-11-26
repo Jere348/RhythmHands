@@ -16,6 +16,7 @@
   import IconLanes from "~icons/carbon/column";
   import IconRetry from "~icons/carbon/restart";
   import IconDisc from "~icons/carbon/recording";
+  import IconError from "~icons/carbon/error";
 
   const icons = {
     play: IconPlay,
@@ -35,6 +36,7 @@
     lanes: IconLanes,
     retry: IconRetry,
     disc: IconDisc,
+    error: IconError,
   };
 
   export type IconName = keyof typeof icons;

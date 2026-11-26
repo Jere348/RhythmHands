@@ -1,17 +1,20 @@
 <script>
-  import ScreenHeader from '../ui/ScreenHeader.svelte';
-  import CameraPanel from '../settings/CameraPanel.svelte';
-  import CalibrationPanel from '../settings/CalibrationPanel.svelte';
-  import { app } from '../../stores/app.svelte.js';
+  import ScreenHeader from "../ui/ScreenHeader.svelte";
+  import CameraPanel from "../settings/CameraPanel.svelte";
+  import CalibrationPanel from "../settings/CalibrationPanel.svelte";
+  import { app } from "../../stores/app.svelte.ts";
 </script>
 
 <section id="screen-settings" class="screen" aria-label="Ajustes">
   <div class="settings-stage">
-    <ScreenHeader title="AJUSTES" onback={() => app.showScreen('main', 'back')} />
+    <ScreenHeader
+      title="AJUSTES"
+      onback={() => app.showScreen("main", "back")}
+    />
 
     <div class="settings-grid">
       <CameraPanel />
-      <CalibrationPanel ondone={() => app.showScreen('main', 'back')} />
+      <CalibrationPanel ondone={() => app.showScreen("main", "back")} />
     </div>
   </div>
 </section>
@@ -32,6 +35,8 @@
   }
 
   @media (max-width: 940px) {
-    .settings-grid { grid-template-columns: 1fr; }
+    .settings-grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { app } from "./stores/app.svelte.js";
-  import { initGameEngine } from "./engine/game.js";
+  import { app, type ScreenName } from "./stores/app.svelte.ts";
   import { audioEngine } from "./engine/audio.ts";
 
   import BentoGridBackground from "./components/layout/BentoGridBackground.svelte";
   import PrepareOverlay from "./components/layout/PrepareOverlay.svelte";
+  import GameScreen from "./components/screens/GameScreen.svelte";
 
   import TitleScreen from "./components/screens/TitleScreen.svelte";
   import MainMenuScreen from "./components/screens/MainMenuScreen.svelte";
@@ -14,22 +14,44 @@
   import SettingsScreen from "./components/screens/SettingsScreen.svelte";
   import ResultsScreen from "./components/screens/ResultsScreen.svelte";
 
-  let camVideo: null | HTMLVideoElement = $state(null);
-  let gameCanvas: null | HTMLCanvasElement = $state(null);
+  type MainMenuAction =
+    | Exclude<ScreenName, "title" | "main" | "results">
+    | "quit";
+
+  const MAIN_MENU_ACTIONS: readonly MainMenuAction[] = [
+    "songs",
+    "howto",
+    "settings",
+    "quit",
+  ];
+
+  let camVideo: HTMLVideoElement | null = $state(null);
   let unlocked = false;
 
   onMount(() => {
-    initGameEngine(gameCanvas, camVideo);
     app.boot();
   });
 
-  function handleFirstGesture() {
+  function handleFirstGesture(): void {
     if (unlocked) return;
     unlocked = true;
     app.unlockAudio();
   }
 
-  function handleKeydown(e: KeyboardEvent) {
+  function quitApp(): void {
+    audioEngine.playSfx("back");
+    window.close();
+  }
+
+  function runMainMenuAction(action: MainMenuAction): void {
+    if (action === "quit") {
+      quitApp();
+      return;
+    }
+    app.showScreen(action, "confirm");
+  }
+
+  function handleKeydown(e: KeyboardEvent): void {
     handleFirstGesture();
 
     if (app.isGameRunning) {
@@ -49,21 +71,18 @@
       if (e.key === "ArrowDown" || e.key === "ArrowRight") {
         e.preventDefault();
         audioEngine.playSfx("tick");
-        app.mainMenuFocusIdx = (app.mainMenuFocusIdx + 1) % 4;
+        app.mainMenuFocusIdx =
+          (app.mainMenuFocusIdx + 1) % MAIN_MENU_ACTIONS.length;
       } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
         e.preventDefault();
         audioEngine.playSfx("tick");
-        app.mainMenuFocusIdx = (app.mainMenuFocusIdx + 3) % 4;
+        app.mainMenuFocusIdx =
+          (app.mainMenuFocusIdx + MAIN_MENU_ACTIONS.length - 1) %
+          MAIN_MENU_ACTIONS.length;
       } else if (e.key === "Enter") {
         e.preventDefault();
-        const actions = ["songs", "howto", "settings", "quit"];
-        const chosen = actions[app.mainMenuFocusIdx];
-        if (chosen === "quit") {
-          audioEngine.playSfx("back");
-          window.close();
-        } else if (chosen) {
-          app.showScreen(chosen, "confirm");
-        }
+        const chosen = MAIN_MENU_ACTIONS[app.mainMenuFocusIdx];
+        if (chosen) runMainMenuAction(chosen);
       } else if (e.key === "Escape") {
         e.preventDefault();
         app.showScreen("title", "back");
@@ -86,7 +105,7 @@
         app.cycleDiff(1);
       } else if (e.key === "Enter") {
         e.preventDefault();
-        app.launchSong();
+        void app.launchSong();
       } else if (e.key === "Escape") {
         e.preventDefault();
         app.showScreen("main", "back");
@@ -111,7 +130,7 @@
         document.activeElement?.id !== "btn-back-songs"
       ) {
         e.preventDefault();
-        app.launchSong();
+        void app.launchSong();
       }
     }
   }
@@ -123,13 +142,30 @@
 ></video>
 
 <BentoGridBackground
+  visible={!app.isGameRunning && app.screen !== "songs"}
   accent="#7730f2"
   point={{ x: 0.78, y: 0.22 }}
   radius={650}
 />
 
-<div id="ui-root">
-  {#if !app.hideUIForGame}
+{#if app.isGameRunning && app.currentSong}
+  <div id="game-root">
+    <GameScreen
+      songId={app.currentSong.id}
+      diff={app.selectedDiff}
+      speed={app.settings.speed}
+      latency={app.settings.latency}
+      sens={app.settings.sens}
+      mirror={app.settings.camera.mirror}
+      coverUrl={app.currentCoverUrl}
+      onfinish={() => {
+        app.hideUIForGame = false;
+        app.isGameRunning = false;
+      }}
+    />
+  </div>
+{:else if !app.hideUIForGame}
+  <div id="ui-root">
     {#if app.screen === "title"}
       <TitleScreen onstart={() => app.showScreen("main", "confirm")} />
     {:else if app.screen === "main"}
@@ -138,11 +174,10 @@
         onfocus={(idx: number) => {
           app.mainMenuFocusIdx = idx;
         }}
-        onnavigate={(target: any) => app.showScreen(target, "confirm")}
-        onquit={() => {
-          audioEngine.playSfx("back");
-          window.close();
-        }}
+        onnavigate={(
+          target: Exclude<ScreenName, "title" | "main" | "results">,
+        ) => app.showScreen(target, "confirm")}
+        onquit={quitApp}
       />
     {:else if app.screen === "songs"}
       <SongsScreen />
@@ -153,12 +188,10 @@
     {:else if app.screen === "results"}
       <ResultsScreen />
     {/if}
-  {/if}
+  </div>
+{/if}
 
-  <PrepareOverlay visible={app.showPrepare} title={app.prepareTitle} />
-</div>
-
-<canvas bind:this={gameCanvas} id="game" class="game-canvas" hidden></canvas>
+<PrepareOverlay visible={app.showPrepare} title={app.prepareTitle} />
 
 <style>
   .hidden-cam {
@@ -173,11 +206,9 @@
     flex-direction: column;
   }
 
-  .game-canvas {
+  #game-root {
     position: fixed;
     inset: 0;
-    width: 100%;
-    height: 100%;
     z-index: 200;
   }
 </style>

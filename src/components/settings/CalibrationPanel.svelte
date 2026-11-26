@@ -1,7 +1,7 @@
 <script>
-  import Button from '../ui/Button.svelte';
-  import RangeSlider from '../ui/RangeSlider.svelte';
-  import { app } from '../../stores/app.svelte.js';
+  import Button from "../ui/Button.svelte";
+  import RangeSlider from "../ui/RangeSlider.svelte";
+  import { app } from "../../stores/app.svelte.ts";
 
   let { ondone = () => {} } = $props();
 </script>
@@ -20,7 +20,7 @@
       step={0.1}
       value={app.settings.speed}
       displayValue={`${Number(app.settings.speed).toFixed(1)}x`}
-      oninput={(v) => app.setCalibration('speed', v)}
+      oninput={(v) => app.setCalibration("speed", v)}
     />
 
     <RangeSlider
@@ -31,7 +31,7 @@
       step={5}
       value={app.settings.latency}
       displayValue={`${Math.round(app.settings.latency)} ms`}
-      oninput={(v) => app.setCalibration('latency', v)}
+      oninput={(v) => app.setCalibration("latency", v)}
     />
 
     <RangeSlider
@@ -42,17 +42,19 @@
       step={0.1}
       value={app.settings.sens}
       displayValue={Number(app.settings.sens).toFixed(1)}
-      oninput={(v) => app.setCalibration('sens', v)}
+      oninput={(v) => app.setCalibration("sens", v)}
     />
   </div>
 
   <div class="settings-actions">
-    <Button id="btn-reset-settings" variant="secondary" onclick={() => app.resetSettings()}>
+    <Button
+      id="btn-reset-settings"
+      variant="secondary"
+      onclick={() => app.resetSettings()}
+    >
       RESTAURAR
     </Button>
-    <Button variant="primary" onclick={ondone}>
-      LISTO
-    </Button>
+    <Button variant="primary" onclick={ondone}>LISTO</Button>
   </div>
 </div>
 
@@ -78,7 +80,6 @@
     font-family: var(--font-display);
     font-size: 1.15rem;
     font-weight: 800;
-    letter-spacing: 0.14em;
     color: var(--text);
   }
 

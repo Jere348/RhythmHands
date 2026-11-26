@@ -1,24 +1,31 @@
 <script>
-  import ScreenHeader from '../ui/ScreenHeader.svelte';
-  import { app } from '../../stores/app.svelte.js';
+  import ScreenHeader from "../ui/ScreenHeader.svelte";
+  import { app } from "../../stores/app.svelte.ts";
 
   const cards = [
-    { img: 'assets/sprites/howto-wings.svg',   title: '2 DEDOS', tone: 'cyan' },
-    { img: 'assets/sprites/howto-orbs.svg',    title: 'ALTURA',  tone: 'gold' },
-    { img: 'assets/sprites/howto-ribbons.svg', title: 'CINTAS',  tone: 'crimson' },
+    { img: "assets/sprites/howto-wings.svg", title: "2 DEDOS", tone: "cyan" },
+    { img: "assets/sprites/howto-orbs.svg", title: "ALTURA", tone: "gold" },
+    {
+      img: "assets/sprites/howto-ribbons.svg",
+      title: "CINTAS",
+      tone: "crimson",
+    },
   ];
 
   const shortcuts = [
-    { label: 'IZQ',     keys: ['W', 'S'] },
-    { label: 'DER',     keys: ['↑', '↓'] },
-    { label: 'CLÁSICO', keys: ['1-4', 'Q-R', 'A-F'] },
-    { label: 'SALIR',   keys: ['ESC'] },
+    { label: "IZQ", keys: ["W", "S"] },
+    { label: "DER", keys: ["↑", "↓"] },
+    { label: "CLÁSICO", keys: ["1-4", "Q-R", "A-F"] },
+    { label: "SALIR", keys: ["ESC"] },
   ];
 </script>
 
 <section id="screen-howto" class="screen" aria-label="Cómo jugar">
   <div class="howto-stage">
-    <ScreenHeader title="CÓMO JUGAR" onback={() => app.showScreen('main', 'back')} />
+    <ScreenHeader
+      title="CÓMO JUGAR"
+      onback={() => app.showScreen("main", "back")}
+    />
 
     <div class="howto-cards-grid">
       {#each cards as card (card.title)}
@@ -66,13 +73,23 @@
     background: var(--surface);
     border: 1px solid var(--line);
     backdrop-filter: blur(var(--glass-blur));
-    transition: transform var(--dur-base) var(--ease-spring), border-color var(--dur-base) ease;
+    transition:
+      transform var(--dur-base) var(--ease-spring),
+      border-color var(--dur-base) ease;
   }
 
-  .howto-card:hover { transform: translateY(-4px); }
-  .card-cyan:hover    { border-color: var(--cyan-border); }
-  .card-gold:hover    { border-color: var(--gold-border); }
-  .card-crimson:hover { border-color: rgba(255, 46, 85, 0.5); }
+  .howto-card:hover {
+    transform: translateY(-4px);
+  }
+  .card-cyan:hover {
+    border-color: var(--cyan-border);
+  }
+  .card-gold:hover {
+    border-color: var(--gold-border);
+  }
+  .card-crimson:hover {
+    border-color: rgba(255, 46, 85, 0.5);
+  }
 
   .howto-card img {
     width: 100%;
@@ -86,7 +103,6 @@
     font-family: var(--font-display);
     font-size: 1.25rem;
     font-weight: 800;
-    letter-spacing: 0.12em;
   }
 
   .kb-strip {
@@ -120,6 +136,8 @@
   }
 
   @media (max-width: 940px) {
-    .howto-cards-grid { grid-template-columns: 1fr; }
+    .howto-cards-grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
