@@ -1,5 +1,9 @@
 <script lang="ts">
-    import { diffLabel, diffLevel } from "../../stores/app.svelte.ts";
+    import {
+        diffLabel,
+        diffLevel,
+        type BestRecord,
+    } from "../../stores/app.svelte.ts";
 
     interface Props {
         title: string;
@@ -7,6 +11,7 @@
         songBPM?: number;
         difficulty?: string;
         selected?: boolean;
+        bestRecord?: BestRecord | null;
         onselect?: () => void;
     }
 
@@ -16,6 +21,7 @@
         songBPM = 0,
         difficulty = "normal",
         selected = false,
+        bestRecord = null,
         onselect = () => {},
     }: Props = $props();
 </script>
@@ -37,6 +43,19 @@
                 {diffLabel(difficulty)}
             </span>
             <span class="track-bpm">{songBPM || 120} BPM</span>
+            {#if bestRecord}
+                <span class="track-record">
+                    <span class="rank-badge" data-rank={bestRecord.rank}>
+                        {bestRecord.rank}
+                    </span>
+                    <span class="record-score">
+                        {bestRecord.score.toLocaleString("es-ES")}
+                    </span>
+                    <span class="record-acc"
+                        >{bestRecord.accuracy.toFixed(1)}%</span
+                    >
+                </span>
+            {/if}
         </span>
     </span>
 </button>
@@ -61,10 +80,7 @@
     }
 
     .track-row.is-selected {
-        transform: translateY(
-                calc(var(--beat-strong, 0) * -4px + var(--beat, 0) * -1px)
-            )
-            translateX(
+        transform: translateX(
                 calc(var(--beat-strong, 0) * -10px + var(--beat, 0) * -2px)
             )
             scale(calc(1 + var(--beat-strong, 0) * 0.025));
@@ -144,6 +160,54 @@
 
     .track-bpm {
         font-size: 0.85rem;
+        color: #222222;
+    }
+
+    .track-record {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rank-badge {
+        min-width: 22px;
+        padding: 0 6px;
+        border-radius: 2px;
+        text-align: center;
+        font-family: var(--font-display);
+        font-size: 0.9rem;
+        font-weight: 800;
+        line-height: 1.3;
+        color: #111111;
+        background: var(--rank-c);
+    }
+
+    .rank-badge[data-rank="S"] {
+        background: var(--rank-s);
+    }
+
+    .rank-badge[data-rank="A"] {
+        background: var(--rank-a);
+    }
+
+    .rank-badge[data-rank="B"] {
+        background: var(--rank-b);
+    }
+
+    .rank-badge[data-rank="D"] {
+        background: var(--rank-d);
+    }
+
+    .record-score {
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #111111;
+    }
+
+    .record-acc {
+        font-size: 0.8rem;
         color: #222222;
     }
 </style>

@@ -6,8 +6,6 @@
 
   let {
     focusAngle = 45,
-    beat = 0,
-    beatStrong = 0,
 
     // Drawing geometry (px)
     inner = 190,
@@ -24,6 +22,10 @@
     selectedBoost = 1.35,
 
     color = palette.radial,
+    beat = undefined as number | undefined,
+    beatStrong = undefined as number | undefined,
+    arcDeg = 90,
+    centered = false,
 
     // Analyzer feed
     gain = radialViz.inputGain,
@@ -53,7 +55,8 @@
       baseMaxBlocks,
       Math.ceil(baseMaxBlocks * maxReachScale),
     );
-    const size = Math.ceil(inner + maxBlocks * step + block + 32);
+    const extent = inner + maxBlocks * step + block + 32;
+    const size = Math.ceil(centered ? extent * 2 : extent);
 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = size * dpr;
@@ -64,7 +67,7 @@
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const arc = Math.PI / 2;
+    const arc = (arcDeg * Math.PI) / 180;
     let angle = focusAngle;
     let raf = 0;
 
@@ -74,7 +77,7 @@
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, size, size);
-      ctx.translate(0, size);
+      ctx.translate(centered ? size / 2 : 0, centered ? size / 2 : size);
 
       const bars = viz.getBars();
       const n = bars.length;
@@ -85,7 +88,7 @@
 
       for (let j = 0; j < n; j++) {
         const b = bars[j];
-        const deg = ((j + 0.5) / n) * 90;
+        const deg = ((j + 0.5) / n) * arcDeg;
         const delta = deg - angle;
         const g = Math.exp(-(delta * delta) / (2 * focusSpread * focusSpread));
 
@@ -133,7 +136,10 @@
 <canvas
   bind:this={canvas}
   class="radial-viz"
-  style="--beat: {beat}; --beat-strong: {beatStrong};"
+  class:centered
+  style={beat === undefined
+    ? undefined
+    : `--beat: ${beat}; --beat-strong: ${beatStrong ?? 0};`}
   aria-hidden="true"
 ></canvas>
 
@@ -150,5 +156,15 @@
       )
       scale(calc(1 + var(--beat, 0) * 0.02 + var(--beat-strong, 0) * 0.035));
     will-change: transform;
+  }
+
+  .radial-viz.centered {
+    position: static;
+    display: block;
+    transform-origin: 50% 50%;
+    transform: translateY(
+        calc(var(--beat-strong, 0) * -10px + var(--beat, 0) * -2px)
+      )
+      scale(calc(1 + var(--beat, 0) * 0.01 + var(--beat-strong, 0) * 0.035));
   }
 </style>

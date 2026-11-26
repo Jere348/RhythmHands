@@ -2,13 +2,14 @@
   import { onMount } from "svelte";
   import { animate, utils } from "animejs";
   import ScreenHeader from "../ui/ScreenHeader.svelte";
+  import RadialVisualizer from "../ui/RadialVisualizer.svelte";
   import {
     app,
+    bestRecordKey,
     getDiffEntries,
     type SongEntry,
   } from "../../stores/app.svelte.ts";
   import { audioEngine } from "../../engine/audio.ts";
-  import { previewViz, VIZ_AUDIO_GAIN } from "../../theme/vis.ts";
   import {
     extractCoverPalette,
     type CoverPalette,
@@ -35,6 +36,8 @@
 
   let heroImgEl = $state<HTMLImageElement | null>(null);
   let listEl = $state<HTMLDivElement | null>(null);
+  let coverEl = $state<HTMLDivElement | null>(null);
+  let ringEl = $state<HTMLDivElement | null>(null);
   let listH = $state(0);
   let bgCoverFailed = $state(false);
 
@@ -90,8 +93,12 @@
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       const { pulse } = audioEngine.updateBeat(now);
-      listEl?.style.setProperty("--beat", pulse.toFixed(4));
-      listEl?.style.setProperty("--beat-strong", (pulse * pulse).toFixed(4));
+      const beat = pulse.toFixed(4);
+      const strong = (pulse * pulse).toFixed(4);
+      for (const el of [listEl, coverEl, ringEl]) {
+        el?.style.setProperty("--beat", beat);
+        el?.style.setProperty("--beat-strong", strong);
+      }
     };
 
     raf = requestAnimationFrame(tick);
@@ -230,14 +237,35 @@
 
   <div class="bento-layer" aria-hidden="true">
     <BentoGridBackground
-      accent={palette.accentHex}
+      accent={palette.averageHex}
       point={COVER_POINT}
       radius={380}
     />
   </div>
 
+  <div
+    bind:this={ringEl}
+    class="cover-ring"
+    aria-hidden="true"
+    style="--cover-x: {COVER_POINT.x}; --cover-y: {COVER_POINT.y};"
+  >
+    <RadialVisualizer
+      centered
+      arcDeg={360}
+      inner={100}
+      bar={130}
+      barReachScale={3}
+      focusGain={1}
+      idleGain={1}
+      selectedBoost={1}
+      alpha={0.6}
+      color={palette.accentHex}
+    />
+  </div>
+
   {#if activeSong?.cover && !bgCoverFailed}
     <div
+      bind:this={coverEl}
       class="cover-art"
       aria-hidden="true"
       style="--cover-x: {COVER_POINT.x}; --cover-y: {COVER_POINT.y};"
@@ -264,6 +292,7 @@
     >
       {#each songs as song, idx (song.id)}
         {@const isSelected = idx === selectedIdx}
+        {@const diff = rowDiff(song, isSelected)}
         <div
           class="track-slot"
           role="presentation"
@@ -274,8 +303,8 @@
             title={song.title || song.id}
             artist={song.artist}
             songBPM={song.bpm}
-            difficulty={rowDiff(song, isSelected)}
-            songCoverUrl={getCoverUrl(song)}
+            difficulty={diff}
+            bestRecord={app.bestRecords[bestRecordKey(song.id, diff)] ?? null}
             selected={isSelected}
             onselect={() => handleRowSelect(idx)}
           />
@@ -390,14 +419,14 @@
     z-index: 1;
     width: min(360px, 28vw);
     aspect-ratio: 1;
-    transform: translate(-50%, -50%);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    pointer-events: none;
+    transform: translate(-50%, -50%)
+      translateY(calc(var(--beat-strong, 0) * -10px + var(--beat, 0) * -2px))
+      scale(calc(1 + var(--beat, 0) * 0.01 + var(--beat-strong, 0) * 0.035));
+    will-change: transform;
     box-shadow:
       0 24px 55px rgba(0, 0, 0, 0.65),
       0 0 0 1px var(--line),
-      0 0 70px var(--viz-glow);
+      0 0 calc(70px + var(--beat-strong, 0) * 60px) var(--viz-glow);
   }
 
   .cover-art img {
@@ -405,5 +434,14 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .cover-ring {
+    position: fixed;
+    left: calc(var(--cover-x) * 100%);
+    top: calc(var(--cover-y) * 100%);
+    z-index: 0;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
   }
 </style>

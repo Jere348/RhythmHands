@@ -175,7 +175,7 @@
   {point}
   baseAlpha={0.001}
   peakAlpha={0.95}
-  radius={1200}
+  radius={1000}
 />
 
 {#if app.isGameRunning && app.currentSong}
