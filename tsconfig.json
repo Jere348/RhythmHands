@@ -17,9 +17,15 @@
         "allowImportingTsExtensions": true,
         "erasableSyntaxOnly": true,
         "skipLibCheck": true,
-        "resolveJsonModule": true
+        "resolveJsonModule": true,
+        "types": [
+            "svelte",
+            "vite/client",
+            "unplugin-icons/types/svelte"
+        ]
     },
     "include": [
-        "src"
+        "src",
+        "env.d.ts"
     ]
 }

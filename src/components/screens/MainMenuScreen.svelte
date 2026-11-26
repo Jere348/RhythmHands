@@ -1,6 +1,6 @@
-<script>
+<script lang="ts">
   import { onMount } from "svelte";
-  import Icon from "../ui/Icon.svelte";
+  import Icon, { type IconName } from "../ui/Icon.svelte";
   import RadialVisualizer from "../ui/RadialVisualizer.svelte";
   import { audioEngine } from "../../engine/audio.ts";
 
@@ -11,9 +11,8 @@
     onquit = () => {},
   } = $props();
 
-  let logoFailed = $state(false);
-  let btnEls = $state([]);
-  let screenEl = $state(null);
+  let btnEls: HTMLButtonElement[] = $state([]);
+  let screenEl: null | HTMLElement = $state(null);
   let beatVal = $state(0);
   let beatStrongVal = $state(0);
 
@@ -23,12 +22,19 @@
   const angleStep =
     parseFloat(rootStyle.getPropertyValue("--main-item-angle-step")) || 20;
 
-  const items = [
+  type MenuItem = { action: string; title: string; icon: IconName };
+
+  const baseItems: MenuItem[] = [
     { action: "goto-songs", title: "JUGAR", icon: "play" },
     { action: "goto-howto", title: "CÓMO JUGAR", icon: "wave" },
     { action: "goto-settings", title: "AJUSTES", icon: "sliders" },
     { action: "quit-app", title: "SALIR", icon: "power" },
-  ].map((item, i) => ({ ...item, angle: angleTop - i * angleStep }));
+  ];
+
+  const items = baseItems.map((item, i) => ({
+    ...item,
+    angle: angleTop - i * angleStep,
+  }));
 
   const focusAngle = $derived(items[focusIdx]?.angle ?? angleTop);
 
@@ -40,12 +46,12 @@
     let raf = 0;
     let last = performance.now();
 
-    const tick = (now) => {
+    const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
 
-      const { pulse } = audioEngine.updateBeat(now, 1.2, dt);
+      const { pulse } = audioEngine.updateBeat(now);
       const strong = pulse * pulse;
       beatVal = pulse;
       beatStrongVal = strong;
@@ -60,7 +66,7 @@
     return () => cancelAnimationFrame(raf);
   });
 
-  function trigger(action) {
+  function trigger(action: string) {
     if (action === "goto-songs") onnavigate("songs");
     else if (action === "goto-howto") onnavigate("howto");
     else if (action === "goto-settings") onnavigate("settings");
@@ -81,9 +87,6 @@
       class="main-menu-logo"
       src="assets/sprites/logo.svg"
       alt="RhythmHands"
-      onerror={() => {
-        logoFailed = true;
-      }}
     />
   </div>
 
