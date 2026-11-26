@@ -108,6 +108,14 @@
 {/if}
 
 <style>
+  .screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+
   .results-stage {
     width: var(--results-max-w);
     display: flex;
