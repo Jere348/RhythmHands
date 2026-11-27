@@ -11,7 +11,7 @@
     import type { StageFinger, StageRun } from "../../engine/stage-api.ts";
 
     const LOOKAHEAD = 2.2;
-    const HIT_OFFSET = 50;
+    const HIT_OFFSET = 250;
     const GLOW_PROXIMITY_SEC = 0.45;
     const HIT_GLOW_HALF_H = 26;
     const PAD = 36;

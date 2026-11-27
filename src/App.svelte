@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { animate, type JSAnimation } from "animejs";
   import { audioEngine } from "./engine/audio.ts";
+  import { beginGameCountdown } from "./engine/game.ts";
   import SongIntro from "./components/screens/SongIntro.svelte";
   import { app, LAUNCH_TIMING, type ScreenName } from "./stores/app.svelte.ts";
 
@@ -57,6 +58,12 @@
         point.y = rawPoint.y;
       },
     });
+  });
+
+  $effect(() => {
+    if (app.isGameRunning && app.launchPhase === "playing") {
+      beginGameCountdown();
+    }
   });
 
   function handleFirstGesture(): void {

@@ -10,12 +10,12 @@ import {
 } from './melody.ts';
 import type { MelodyCursorFinger, MelodyRunState, StageApi } from './stage-api.ts';
 import { audioEngine } from './audio.ts';
-import { loadLevel, type Difficulty, type SongEntry } from './level.ts';
+import { getLrcText, loadLevel, type Difficulty, type LrcData, type SongEntry } from './level.ts';
 import { isPhoneCameraSupported, probePhoneCamera } from './phone-stream.ts';
 import { createHeadlessAnalyzer } from './visualizer.ts';
 import { GAMEPLAY_STYLE, gameplayViz, palette, VIZ_AUDIO_GAIN } from '../theme/vis.ts';
 
-export type { Difficulty, SongEntry };
+export type { Difficulty, LrcData, SongEntry };
 
 export type CameraStatusState = 'loading' | 'ready' | 'error';
 
@@ -54,6 +54,7 @@ interface ActiveRun extends MelodyRunState {
   difficulty: Difficulty;
   melodyItems: MelodyItem[];
   perfectZones: PerfectZone[];
+  lyrics: LrcData | null;
   startAt: number;
   latency: number;
   maxCombo: number;
@@ -70,7 +71,7 @@ const getJSON = async <T>(url: string): Promise<T> => {
   return res.json() as Promise<T>;
 };
 
-const LEAD = 3;
+const COUNTDOWN_SECONDS = 3;
 const MELODY_PRESET_KEYS: Record<string, readonly [HandSide, number]> = {
   Digit1: ['left', 0.14], Digit2: ['left', 0.32], Digit3: ['left', 0.50], Digit4: ['left', 0.68], Digit5: ['left', 0.86],
   Digit6: ['right', 0.14], Digit7: ['right', 0.32], Digit8: ['right', 0.50], Digit9: ['right', 0.68], Digit0: ['right', 0.86],
@@ -88,6 +89,11 @@ let configSeq = 0;
 let camStatus: CameraStatus = { state: 'loading', message: 'Cargando cámara y modelo de manos…', stats: null };
 const statusCbs = new Set<(status: CameraStatus) => void>();
 
+let countdownValue: number | null = null;
+let triggerCountdownFn: (() => void) | null = null;
+let cancelCountdownFn: (() => void) | null = null;
+const countdownCbs = new Set<(value: number | null) => void>();
+
 let run: ActiveRun | null = null;
 let actx: AudioContext | null = null;
 let starting = false;
@@ -99,6 +105,70 @@ export function initGameEngine(stageApi: StageApi, videoEl: HTMLVideoElement): v
     loopStarted = true;
     requestAnimationFrame(frame);
   }
+}
+
+const setCountdown = (value: number | null): void => {
+  countdownValue = value;
+  countdownCbs.forEach((cb) => cb(countdownValue));
+};
+
+export function getCountdown(): number | null {
+  return countdownValue;
+}
+
+export function onCountdown(cb: (value: number | null) => void): () => void {
+  countdownCbs.add(cb);
+  cb(countdownValue);
+  return () => countdownCbs.delete(cb);
+}
+
+/** Called once the intro transition finishes so the 3s countdown starts after SongIntro. */
+export function beginGameCountdown(): void {
+  triggerCountdownFn?.();
+}
+
+function runCountdown(seconds: number): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    let remaining = seconds;
+    let finished = false;
+    let started = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const cleanup = () => {
+      triggerCountdownFn = null;
+      cancelCountdownFn = null;
+      setCountdown(null);
+    };
+
+    cancelCountdownFn = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      cleanup();
+      resolve(false);
+    };
+
+    const step = () => {
+      if (finished) return;
+      remaining -= 1;
+      if (remaining > 0) {
+        setCountdown(remaining);
+        timer = setTimeout(step, 1000);
+      } else {
+        finished = true;
+        cleanup();
+        resolve(true);
+      }
+    };
+
+    triggerCountdownFn = () => {
+      if (finished || started) return;
+      started = true;
+      triggerCountdownFn = null;
+      setCountdown(remaining);
+      timer = setTimeout(step, 1000);
+    };
+  });
 }
 
 const setStatus = (state: CameraStatusState, message: string, stats: CameraStats | null = hands?.getStats() ?? null): void => {
@@ -233,7 +303,10 @@ async function launch({ songId, speed = 1, latency = 60, sens = 1.2 }: StartGame
     hands.setFingerRange(sens / 1.2);
   }
 
-  const { song, chart } = await loadLevel(songId);
+  const [{ song, chart }, lyrics] = await Promise.all([
+    loadLevel(songId),
+    getLrcText(songId).catch(() => null),
+  ]);
   const built = buildMelodyChart({ bpm: song.bpm, offset: song.offset }, chart);
   const melodyItems = built.items;
   const chartEnd = (melodyItems.at(-1)?.endT ?? 0) + 2;
@@ -243,7 +316,24 @@ async function launch({ songId, speed = 1, latency = 60, sens = 1.2 }: StartGame
   await actx.resume();
 
   const buffer = await audioEngine.loadBuffer(`songs/${songId}/${song.audio}`);
-  const startAt = actx.currentTime + LEAD;
+
+  const completedCountdown = await runCountdown(COUNTDOWN_SECONDS);
+  if (!completedCountdown) {
+    return {
+      songId: song.id,
+      diff: song.difficulty,
+      mode: 'melody',
+      score: 0,
+      maxCombo: 0,
+      counts: { perfect: 0, great: 0, good: 0, miss: 0 },
+      accuracy: 0,
+      rank: 'F',
+      failed: false,
+      quit: true,
+    };
+  }
+
+  const startAt = actx.currentTime;
 
   let audioViz: ActiveRun['audioViz'] = null;
   const binding = audioEngine.getVisualizerSource();
@@ -273,6 +363,7 @@ async function launch({ songId, speed = 1, latency = 60, sens = 1.2 }: StartGame
       difficulty: song.difficulty,
       melodyItems,
       perfectZones: built.perfectZones,
+      lyrics,
       audioViz,
       startAt,
       noAudio: false,
@@ -298,9 +389,16 @@ async function launch({ songId, speed = 1, latency = 60, sens = 1.2 }: StartGame
 }
 
 const songTime = (): number => (actx && run ? actx.currentTime - run.startAt : 0);
+export const getSongTime = (): number => songTime();
+export const getRunLyrics = (): LrcData | null => run?.lyrics ?? null;
 export const multiplier = (combo: number): number => Math.min(4, 1 + Math.floor(combo / 10));
 
 function stopGame(quit: boolean): void {
+  if (cancelCountdownFn && quit) {
+    cancelCountdownFn();
+    return;
+  }
+
   if (!run) return;
 
   const current = run;
@@ -334,6 +432,12 @@ function stopGame(quit: boolean): void {
 }
 
 addEventListener('keydown', (e: KeyboardEvent) => {
+  if (e.code === 'Escape' && cancelCountdownFn) {
+    e.stopImmediatePropagation();
+    cancelCountdownFn();
+    return;
+  }
+
   if (!run) return;
 
   if (e.code === 'Escape') {

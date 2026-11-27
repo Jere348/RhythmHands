@@ -6,10 +6,39 @@ export const SONG_FILES = {
     chart: 'chart.json',
     cover: 'cover.png',
     audio: 'audio.mp3',
+    lyrics: 'lyrics.lrc',
+    ttml: 'lyrics.ttml',
 } as const;
 
 export const DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
+
+export interface LyricWord {
+    text: string;
+    start: number;
+    end: number;
+}
+
+export interface LrcLine {
+    /** Timestamp in seconds */
+    time: number;
+    endTime?: number;
+    text: string;
+    words?: LyricWord[];
+}
+
+export interface LrcMetadata {
+    title?: string;
+    artist?: string;
+    album?: string;
+    by?: string;
+    offsetMs?: number;
+}
+
+export interface LrcData {
+    lines: LrcLine[];
+    meta: LrcMetadata;
+}
 
 export interface SongMeta {
     title: string;
@@ -44,6 +73,127 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isNum = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value);
+
+const TIME_TAG_RE = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+const META_TAG_RE = /^\[(ti|ar|al|by|offset):(.*)\]$/i;
+
+function parseTtmlTimestamp(raw: string | null): number | null {
+    if (!raw) return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+
+    // Clock format: HH:MM:SS.mmm or MM:SS.mmm or SS.mmm
+    const parts = trimmed.split(':').map(Number);
+    if (parts.some((n) => !Number.isFinite(n))) return null;
+
+    if (parts.length === 3) {
+        return parts[0]! * 3600 + parts[1]! * 60 + parts[2]!;
+    }
+    if (parts.length === 2) {
+        return parts[0]! * 60 + parts[1]!;
+    }
+    if (parts.length === 1) {
+        return parts[0]!;
+    }
+    return null;
+}
+
+export function parseTtml(ttmlText: string): LrcData {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(ttmlText, 'application/xml');
+
+    if (doc.querySelector('parsererror')) {
+        throw new Error('Invalid TTML XML');
+    }
+
+    const lines: LrcLine[] = [];
+    const paragraphs = Array.from(doc.getElementsByTagNameNS('*', 'p'));
+
+    for (const p of paragraphs) {
+        const begin = parseTtmlTimestamp(p.getAttribute('begin'));
+        if (begin === null) continue;
+        const end = parseTtmlTimestamp(p.getAttribute('end')) ?? undefined;
+
+        const spans = Array.from(p.getElementsByTagNameNS('*', 'span'));
+        const words: LyricWord[] = [];
+
+        if (spans.length > 0) {
+            for (const span of spans) {
+                const text = (span.textContent ?? '').trim();
+                if (!text) continue;
+                const wStart = parseTtmlTimestamp(span.getAttribute('begin')) ?? begin;
+                const wEnd = parseTtmlTimestamp(span.getAttribute('end')) ?? end ?? wStart;
+                words.push({ text, start: wStart, end: wEnd });
+            }
+        }
+
+        const lineText =
+            words.length > 0
+                ? words.map((w) => w.text).join(' ')
+                : (p.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+        if (!lineText && words.length === 0) continue;
+
+        lines.push({
+            time: begin,
+            endTime: end,
+            text: lineText,
+            words: words.length > 0 ? words : undefined,
+        });
+    }
+
+    lines.sort((a, b) => a.time - b.time);
+    return { lines, meta: {} };
+}
+
+export function parseLrc(lrcText: string): LrcData {
+    const meta: LrcMetadata = {};
+    const lines: LrcLine[] = [];
+
+    for (const rawLine of lrcText.split(/\r?\n/)) {
+        const trimmed = rawLine.trim();
+        if (!trimmed) continue;
+
+        const timestamps: number[] = [];
+        TIME_TAG_RE.lastIndex = 0;
+        let match: RegExpExecArray | null;
+        let lastIndex = 0;
+
+        while ((match = TIME_TAG_RE.exec(trimmed)) !== null) {
+            const minutes = Number(match[1]);
+            const seconds = Number(match[2]);
+            const fracRaw = match[3] ?? '0';
+            const fracSeconds = Number(fracRaw) / Math.pow(10, fracRaw.length);
+            timestamps.push(minutes * 60 + seconds + fracSeconds);
+            lastIndex = TIME_TAG_RE.lastIndex;
+        }
+
+        if (timestamps.length > 0) {
+            const text = trimmed.slice(lastIndex).trim();
+            for (const time of timestamps) {
+                lines.push({ time, text });
+            }
+            continue;
+        }
+
+        const metaMatch = META_TAG_RE.exec(trimmed);
+        if (metaMatch) {
+            const key = metaMatch[1]!.toLowerCase();
+            const value = metaMatch[2]!.trim();
+            if (key === 'ti') meta.title = value;
+            else if (key === 'ar') meta.artist = value;
+            else if (key === 'al') meta.album = value;
+            else if (key === 'by') meta.by = value;
+            else if (key === 'offset') {
+                const parsedOffset = Number(value);
+                if (Number.isFinite(parsedOffset)) meta.offsetMs = parsedOffset;
+            }
+        }
+    }
+
+    lines.sort((a, b) => a.time - b.time);
+    return { lines, meta };
+}
 
 export function parseSongMeta(raw: unknown): SongMeta {
     if (!isRecord(raw)) throw new Error(`${SONG_FILES.meta} must be an object`);
@@ -168,6 +318,26 @@ async function fileExists(url: string): Promise<boolean> {
     } finally {
         controller.abort();
     }
+}
+
+export async function getLrcText(id: string): Promise<LrcData> {
+    const ttmlUrl = songUrl(id, SONG_FILES.ttml);
+    const ttmlRes = await fetch(ttmlUrl, { cache: 'no-cache' });
+    if (ttmlRes.ok) {
+        const ttmlText = await ttmlRes.text();
+        return parseTtml(ttmlText);
+    }
+
+    const lrcUrl = songUrl(id, SONG_FILES.lyrics);
+    const lrcRes = await fetch(lrcUrl, { cache: 'no-cache' });
+    if (!lrcRes.ok) {
+        if (ttmlRes.status === 404 && lrcRes.status === 404) {
+            throw new Error('no lyrics found');
+        }
+        throw new Error(`${lrcUrl} could not be loaded (HTTP ${lrcRes.status})`);
+    }
+    const lrcText = await lrcRes.text();
+    return parseLrc(lrcText);
 }
 
 export async function loadLevel(id: string): Promise<Level> {
