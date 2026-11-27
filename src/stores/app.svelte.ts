@@ -11,13 +11,14 @@ import {
   getCameraStats,
   type CameraStatus,
   type GameResult,
-  type SongEntry as BaseSongEntry,
   type WebcamOption,
+  type SongEntry, type Difficulty,
 } from '../engine/game.ts';
 import type { CameraConfig, TargetFpsOption } from '../engine/hands.ts';
 import type { PhoneCameraProbeResult } from '../engine/phone-stream.ts';
 import { audioEngine, type SfxName } from '../engine/audio.ts';
 import { jukebox } from '../engine/jukebox.ts';
+export type { SongEntry, Difficulty };
 
 const STORAGE_SETTINGS = 'rh-settings';
 const STORAGE_BEST = 'rh-best';
@@ -36,10 +37,6 @@ export const LAUNCH_TIMING = { move: 750, hold: 1000, reveal: 700 } as const;
 export type ScreenName = 'title' | 'main' | 'songs' | 'howto' | 'settings' | 'results';
 export type CalibrationField = 'speed' | 'latency' | 'sens';
 export type PhoneStatusKind = 'loading' | 'ready' | 'warn' | 'error';
-
-export interface SongEntry extends BaseSongEntry {
-  cover?: string | null;
-}
 
 export interface DiffMeta {
   label: string;
@@ -103,26 +100,21 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = {
   camera: { ...DEFAULT_CAMERA },
 };
 
-export const DIFF_META: Readonly<Record<string, DiffMeta>> = {
-  easy: { label: 'Fácil', level: 1, order: 1 },
-  normal: { label: 'Medio', level: 2, order: 2 },
-  hard: { label: 'Difícil', level: 3, order: 3 },
+export const DIFF_META: Readonly<Record<Difficulty, DiffMeta>> = {
+  EASY: { label: 'Fácil', level: 1, order: 1 },
+  MEDIUM: { label: 'Medio', level: 2, order: 2 },
+  HARD: { label: 'Difícil', level: 3, order: 3 },
 };
 
+export function diffLabel(diff: string): string {
+  return DIFF_META[diff as Difficulty]?.label || diff;
+}
+
+export function diffLevel(diff: string): number {
+  return DIFF_META[diff as Difficulty]?.level || 2;
+}
+
 export const MODE_LABEL = { melody: '2 Dedos' } as const;
-
-export function diffLabel(diffKey: string): string {
-  return DIFF_META[diffKey]?.label || diffKey;
-}
-
-export function diffLevel(diffKey: string): number {
-  return DIFF_META[diffKey]?.level || 2;
-}
-
-export function getDiffEntries(song: SongEntry | null | undefined): string[] {
-  const charts = song?.charts || {};
-  return Object.keys(charts).sort((a, b) => (DIFF_META[a]?.order ?? 99) - (DIFF_META[b]?.order ?? 99));
-}
 
 function clampNum(val: unknown, min: number, max: number, fallback: number): number {
   const n = Number(val);
@@ -195,14 +187,10 @@ export function bestRecordKey(songId: string, diff: string): string {
 class AppStore {
   screen = $state<ScreenName>('title');
   isGameRunning = $state(false);
-  hideUIForGame = $state(false);
-  prepareTitle = $state('');
-  showPrepare = $state(false);
 
   songs = $state<SongEntry[]>([]);
   songError = $state('');
   selectedSongIdx = $state(0);
-  selectedDiff = $state('normal');
   mainMenuFocusIdx = $state(0);
 
   settings = $state<AppSettings>(loadSettings());
@@ -223,10 +211,9 @@ class AppStore {
   currentCoverUrl = $derived(
     this.currentSong?.cover ? `songs/${this.currentSong.id}/${this.currentSong.cover}` : '',
   );
-  currentDiffs = $derived(getDiffEntries(this.currentSong));
   currentBestRecord = $derived<BestRecord | null>(
     this.currentSong
-      ? this.bestRecords[bestRecordKey(this.currentSong.id, this.selectedDiff)] ?? null
+      ? this.bestRecords[bestRecordKey(this.currentSong.id, this.currentSong.difficulty)] ?? null
       : null,
   );
 
@@ -308,8 +295,6 @@ class AppStore {
       this.songs = list;
       this.songError = '';
       this.selectedSongIdx = 0;
-      const diffs = getDiffEntries(list[0]);
-      this.selectedDiff = diffs.includes('normal') ? 'normal' : (diffs[0] ?? 'easy');
     } catch (err) {
       this.songs = [];
       this.songError = err instanceof Error ? err.message : String(err);
@@ -333,31 +318,10 @@ class AppStore {
     const changed = wrapped !== this.selectedSongIdx;
     this.selectedSongIdx = wrapped;
 
-    const song = this.songs[wrapped]!;
-    const diffs = getDiffEntries(song);
-    if (!diffs.includes(this.selectedDiff)) {
-      this.selectedDiff = diffs.includes('normal') ? 'normal' : (diffs[0] ?? 'easy');
-    }
-
     if (playTick) audioEngine.playSfx('tick');
     if (changed || !jukebox.snippetActive) {
-      this.scheduleSongPreview(song);
+      this.scheduleSongPreview(this.songs[wrapped]!);
     }
-  }
-
-  selectDiff(diff: string): void {
-    if (this.selectedDiff !== diff) {
-      this.selectedDiff = diff;
-      audioEngine.playSfx('switch');
-    }
-  }
-
-  cycleDiff(delta: number): void {
-    const diffs = this.currentDiffs;
-    if (!diffs.length) return;
-    const curIdx = diffs.indexOf(this.selectedDiff);
-    const nextIdx = ((curIdx < 0 ? 0 : curIdx) + delta + diffs.length) % diffs.length;
-    this.selectDiff(diffs[nextIdx]!);
   }
 
   async launchSong(): Promise<void> {
@@ -376,7 +340,6 @@ class AppStore {
     try {
       result = await startGame({
         songId: song.id,
-        diff: this.selectedDiff,
         speed: this.settings.speed,
         latency: this.settings.latency,
         sens: this.settings.sens,

@@ -2,7 +2,6 @@ import type { FingersState, HandSide } from './fingers.ts';
 
 export type PitchRating = 'perfect' | 'great' | 'good';
 export type JudgementRating = PitchRating | 'miss';
-export type ClassicGestureType = 'fist' | 'open' | 'peace';
 
 export interface MelodySongMeta {
   bpm: number;
@@ -13,13 +12,20 @@ export type RawMelodyNote =
   | { hand?: HandSide; kind: 'orb'; beat: number; pitch?: number }
   | { hand?: HandSide; kind: 'ribbon'; points: readonly (readonly [number, number])[] };
 
-export interface MelodyChartInput {
-  mode?: 'melody';
-  notes?: readonly RawMelodyNote[];
+export interface PerfectZoneInput {
+  start: number;
+  end: number;
 }
 
-export interface ClassicChartInput {
-  notes?: readonly (readonly [number, number, ClassicGestureType])[];
+export interface MelodyChartInput {
+  mode?: 'melody';
+  notes: readonly RawMelodyNote[];
+  perfectZones?: readonly PerfectZoneInput[];
+}
+
+export interface PerfectZone {
+  t: number;
+  endT: number;
 }
 
 export interface RibbonPoint {
@@ -67,6 +73,7 @@ export type MelodyItem = MelodyOrbItem | MelodyRibbonItem;
 export interface BuiltMelodyChart {
   items: MelodyItem[];
   totalJudgements: number;
+  perfectZones: PerfectZone[];
 }
 
 export interface MelodyFrameEvent {
@@ -93,46 +100,6 @@ export const MELODY_POINTS: Readonly<Record<'orb' | 'tick', Record<PitchRating, 
   orb: { perfect: 300, great: 200, good: 100 },
   tick: { perfect: 120, great: 80, good: 40 },
 };
-
-export interface MelodySongInfo extends MelodySongMeta {
-  id: string;
-  title?: string;
-  artist?: string;
-  audio?: string | null;
-}
-
-export interface MelodyAudioVizHandle {
-  getBars: () => Array<{ value?: readonly (number | undefined)[] }>;
-  destroy: () => void;
-  style?: {
-    colorLow?: string;
-    colorMid?: string;
-    colorHigh?: string;
-    alpha?: number;
-    heightFrac?: number;
-  };
-}
-
-export interface MelodyRunState {
-  mode: 'melody';
-  song: MelodySongInfo;
-  diff: string;
-  speed: number;
-  score: number;
-  combo: number;
-  health: number;
-  end: number;
-  noAudio: boolean;
-  melodyItems?: MelodyItem[];
-  audioViz?: MelodyAudioVizHandle | null;
-}
-
-export interface MelodyCursorFinger {
-  active: boolean;
-  pitch: number;
-  tip?: { x: number; y: number };
-  lm?: ReadonlyArray<{ x: number; y: number; z?: number }>;
-}
 
 const clamp = (v: number, min: number, max: number): number => Math.max(min, Math.min(max, v));
 
@@ -162,7 +129,7 @@ export function buildMelodyChart(song: MelodySongMeta, chart: MelodyChartInput):
   const items: MelodyItem[] = [];
   let totalJudgements = 0;
 
-  for (const raw of chart.notes ?? []) {
+  for (const raw of chart.notes) {
     const hand: HandSide = raw.hand === 'right' ? 'right' : 'left';
     if (raw.kind === 'ribbon' && Array.isArray(raw.points) && raw.points.length >= 2) {
       const pts: RibbonPoint[] = raw.points
@@ -227,26 +194,11 @@ export function buildMelodyChart(song: MelodySongMeta, chart: MelodyChartInput):
     }
   }
 
-  return { items, totalJudgements };
-}
+  const perfectZones: PerfectZone[] = (chart.perfectZones ?? [])
+    .map(({ start, end }) => ({ t: off + start * spb, endT: off + end * spb }))
+    .sort((a, b) => a.t - b.t);
 
-export function convertClassicToMelody(song: MelodySongMeta, classicChart: ClassicChartInput | null | undefined): BuiltMelodyChart {
-  const raw = classicChart?.notes ?? [];
-  const pitchMap: Record<ClassicGestureType, readonly number[]> = {
-    fist: [0.22, 0.34, 0.24, 0.36],
-    open: [0.46, 0.62, 0.48, 0.64],
-    peace: [0.80, 0.88, 0.82, 0.90],
-  };
-
-  const notes: RawMelodyNote[] = raw.map(([beat, lane, type]) => {
-    const hand: HandSide = lane < 2 ? 'left' : 'right';
-    const pitch = (pitchMap[type] ?? pitchMap.open)[lane] ?? 0.5;
-    return type === 'peace'
-      ? { hand, kind: 'ribbon', points: [[beat, Math.max(0.32, pitch - 0.35)], [beat + 1.0, pitch]] }
-      : { hand, kind: 'orb', beat, pitch };
-  });
-
-  return buildMelodyChart(song, { mode: 'melody', notes });
+  return { items, totalJudgements, perfectZones };
 }
 
 export function ratePitchDistance(dist: number): PitchRating | null {

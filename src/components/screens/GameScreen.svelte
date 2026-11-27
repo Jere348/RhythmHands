@@ -11,7 +11,6 @@
         coverUrl = "",
     }: {
         songId?: string;
-        diff?: string;
         speed?: number;
         latency?: number;
         sens?: number;

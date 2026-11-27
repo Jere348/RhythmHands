@@ -6,7 +6,6 @@
   import {
     app,
     bestRecordKey,
-    getDiffEntries,
     type SongEntry,
   } from "../../stores/app.svelte.ts";
   import { audioEngine } from "../../engine/audio.ts";
@@ -63,12 +62,6 @@
       accentHex: "#b8b8b8",
       glowRgba: "rgba(0, 0, 0, 0.25)",
     };
-  }
-
-  function rowDiff(song: SongEntry, isSelected: boolean): string {
-    const diffs = getDiffEntries(song);
-    if (isSelected && diffs.includes(app.selectedDiff)) return app.selectedDiff;
-    return diffs.includes("normal") ? "normal" : (diffs[0] ?? "easy");
   }
 
   const circularDelta = (i: number, sel: number, n: number): number => {
@@ -303,7 +296,7 @@
     >
       {#each songs as song, idx (song.id)}
         {@const isSelected = idx === selectedIdx}
-        {@const diff = rowDiff(song, isSelected)}
+        {@const diff = song.difficulty}
         <div
           class="track-slot"
           role="presentation"

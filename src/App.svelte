@@ -6,7 +6,6 @@
   import { app, LAUNCH_TIMING, type ScreenName } from "./stores/app.svelte.ts";
 
   import BentoGridBackground from "./components/layout/BentoGridBackground.svelte";
-  import PrepareOverlay from "./components/layout/PrepareOverlay.svelte";
   import GameScreen from "./components/screens/GameScreen.svelte";
 
   import TitleScreen from "./components/screens/TitleScreen.svelte";
@@ -126,12 +125,6 @@
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
         if (app.songs.length > 1) app.selectSong(app.selectedSongIdx + 1);
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        app.cycleDiff(-1);
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        app.cycleDiff(1);
       } else if (e.key === "Enter") {
         e.preventDefault();
         void app.launchSong();
@@ -187,7 +180,6 @@
   >
     <GameScreen
       songId={app.currentSong.id}
-      diff={app.selectedDiff}
       speed={app.settings.speed}
       latency={app.settings.latency}
       sens={app.settings.sens}
@@ -238,8 +230,6 @@
     ondone={() => (app.launchPhase = "playing")}
   />
 {/if}
-
-<PrepareOverlay visible={app.showPrepare} title={app.prepareTitle} />
 
 <style>
   .hidden-cam {
