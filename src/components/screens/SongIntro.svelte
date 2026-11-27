@@ -178,7 +178,6 @@
         font-family: var(--font-display);
         font-size: var(--song-title-size);
         font-weight: 800;
-        letter-spacing: 0.04em;
         line-height: 1.05;
         color: var(--text);
     }

@@ -139,7 +139,6 @@
     .jd-line {
         margin: 0;
         line-height: 1.15;
-        letter-spacing: 0.01em;
         font-weight: 700;
         text-transform: none;
     }
