@@ -26,7 +26,6 @@
 
   const baseItems: MenuItem[] = [
     { action: "goto-songs", title: "JUGAR", icon: "play" },
-    { action: "goto-howto", title: "CÓMO JUGAR", icon: "help" },
     { action: "goto-settings", title: "AJUSTES", icon: "sliders" },
     { action: "quit-app", title: "SALIR", icon: "power" },
   ];
@@ -68,7 +67,6 @@
 
   function trigger(action: string) {
     if (action === "goto-songs") onnavigate("songs");
-    else if (action === "goto-howto") onnavigate("howto");
     else if (action === "goto-settings") onnavigate("settings");
     else if (action === "quit-app") onquit();
   }

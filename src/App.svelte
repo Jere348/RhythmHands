@@ -11,7 +11,6 @@
   import TitleScreen from "./components/screens/TitleScreen.svelte";
   import MainMenuScreen from "./components/screens/MainMenuScreen.svelte";
   import SongsScreen from "./components/screens/SongsScreen.svelte";
-  import HowToScreen from "./components/screens/HowToScreen.svelte";
   import SettingsScreen from "./components/screens/SettingsScreen.svelte";
   import ResultsScreen from "./components/screens/ResultsScreen.svelte";
 
@@ -210,8 +209,6 @@
       />
     {:else if app.screen === "songs"}
       <SongsScreen />
-    {:else if app.screen === "howto"}
-      <HowToScreen />
     {:else if app.screen === "settings"}
       <SettingsScreen />
     {:else if app.screen === "results"}
