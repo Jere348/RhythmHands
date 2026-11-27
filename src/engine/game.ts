@@ -33,6 +33,8 @@ export interface StartGameOptions {
   songId: string;
   speed?: number;
   latency?: number;
+  /** ms of extra delay between the audio clock and what the player hears (Bluetooth, etc.) */
+  audioOffset?: number;
   sens?: number;
 }
 
@@ -71,6 +73,8 @@ const getJSON = async <T>(url: string): Promise<T> => {
 };
 
 const COUNTDOWN_SECONDS = 3;
+/** Schedule the song slightly in the future so source.start() is sample-accurate (no clamping to "now"). */
+const START_LEAD_S = 0.1;
 const MELODY_PRESET_KEYS: Record<string, readonly [HandSide, number]> = {
   Digit1: ['left', 0.14], Digit2: ['left', 0.32], Digit3: ['left', 0.50], Digit4: ['left', 0.68], Digit5: ['left', 0.86],
   Digit6: ['right', 0.14], Digit7: ['right', 0.32], Digit8: ['right', 0.50], Digit9: ['right', 0.68], Digit0: ['right', 0.86],
@@ -96,21 +100,14 @@ const countdownCbs = new Set<(value: number | null) => void>();
 let run: ActiveRun | null = null;
 let actx: AudioContext | null = null;
 let starting = false;
+let lastSongTime = 0;
 
-const POSE_TAU = 0.045;
-const smoothPitch: Record<HandSide, { pitch: number; wasActive: boolean }> = {
-  left: { pitch: 0.5, wasActive: false },
-  right: { pitch: 0.5, wasActive: false },
-};
-
-function smoothed<T extends { active: boolean; pitch: number }>(side: HandSide, f: T, dt: number): T {
-  const s = smoothPitch[side];
-  if (!s.wasActive) s.pitch = f.pitch;          // snap on first detection
-  else s.pitch += (f.pitch - s.pitch) * (1 - Math.exp(-dt / POSE_TAU));
-  s.wasActive = true;
-  return { ...f, pitch: s.pitch };
-}
-
+/**
+ * The camera <video> is owned by the engine. Previously it was only assigned in
+ * initGameEngine() (i.e. when a game screen mounted), so configureCamera() at boot
+ * found `video === null` and bailed out silently.
+ * Kept in the DOM (not display:none) so requestVideoFrameCallback keeps firing.
+ */
 function ensureCameraVideo(): HTMLVideoElement {
   if (video) return video;
   const el = document.createElement('video');
@@ -157,6 +154,7 @@ export function onCountdown(cb: (value: number | null) => void): () => void {
   return () => countdownCbs.delete(cb);
 }
 
+/** Called once the intro transition finishes so the 3s countdown starts after SongIntro. */
 export function beginGameCountdown(): void {
   triggerCountdownFn?.();
 }
@@ -327,8 +325,9 @@ export async function startGame(opts: StartGameOptions): Promise<GameResult> {
   }
 }
 
-async function launch({ songId, speed = 1, latency = 60, sens = 1.2 }: StartGameOptions): Promise<GameResult> {
+async function launch({ songId, speed = 1, latency = 60, audioOffset = 0, sens = 1.2 }: StartGameOptions): Promise<GameResult> {
   sensitivity = sens;
+  audioEngine.setSyncOffsetMs(audioOffset);
   if (hands) {
     hands.speed = sens;
     hands.setFingerRange(sens / 1.2);
@@ -364,7 +363,7 @@ async function launch({ songId, speed = 1, latency = 60, sens = 1.2 }: StartGame
     };
   }
 
-  const startAt = actx.currentTime;
+  const scheduledStart = actx.currentTime + START_LEAD_S;
 
   let audioViz: ActiveRun['audioViz'] = null;
   const binding = audioEngine.getVisualizerSource();
@@ -384,7 +383,11 @@ async function launch({ songId, speed = 1, latency = 60, sens = 1.2 }: StartGame
     };
   }
 
-  audioEngine.music.play({ buffer, startAt });
+  audioEngine.music.play({ buffer, startAt: scheduledStart });
+  // The chart clock's origin must be the time the audio really starts, not the time we asked for.
+  const startAt = audioEngine.music.startTime ?? scheduledStart;
+  lastSongTime = 0;
+  console.info('[audio-sync]', audioEngine.getSyncDebug());
 
   return new Promise<GameResult>((resolve) => {
     const activeRun: ActiveRun = {
@@ -419,7 +422,17 @@ async function launch({ songId, speed = 1, latency = 60, sens = 1.2 }: StartGame
   });
 }
 
-const songTime = (): number => (actx && run ? actx.currentTime - run.startAt : 0);
+/**
+ * Chart time = what the player is *hearing*, not what the audio graph is rendering.
+ * Monotonic (timestamps from the device can jitter backwards by a few ms) and clamped at 0
+ * (nothing is audible during the start lead + output latency).
+ */
+const songTime = (): number => {
+  if (!actx || !run) return 0;
+  const t = Math.max(lastSongTime, audioEngine.getPlaybackTime() - run.startAt);
+  lastSongTime = t;
+  return t;
+};
 export const getSongTime = (): number => songTime();
 export const getRunLyrics = (): LrcData | null => run?.lyrics ?? null;
 export const multiplier = (combo: number): number => Math.min(4, 1 + Math.floor(combo / 10));
@@ -507,12 +520,9 @@ function getMelodyFingers(dt: number): Partial<Record<HandSide, MelodyCursorFing
   if (keys.has('ArrowDown') || keys.has('KeyK')) kb.right.pitch = Math.max(0, kb.right.pitch - rate);
 
   const cam = hands?.fingers;
-  if (!cam?.left?.active) smoothPitch.left.wasActive = false;
-  if (!cam?.right?.active) smoothPitch.right.wasActive = false;
-
   return {
-    left: cam?.left?.active ? smoothed('left', cam.left, dt) : kb.left,
-    right: cam?.right?.active ? smoothed('right', cam.right, dt) : kb.right,
+    left: cam?.left?.active ? cam.left : kb.left,
+    right: cam?.right?.active ? cam.right : kb.right,
   };
 }
 

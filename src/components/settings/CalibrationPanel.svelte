@@ -21,13 +21,24 @@
 
     <RangeSlider
       id="set-latency"
-      label="Latencia"
+      label="Latencia de cámara"
       min={0}
       max={250}
       step={5}
       value={app.settings.latency}
       displayValue={`${Math.round(app.settings.latency)} ms`}
       oninput={(v) => app.setCalibration("latency", v)}
+    />
+
+    <RangeSlider
+      id="set-audio-offset"
+      label="Retardo de audio"
+      min={-200}
+      max={500}
+      step={5}
+      value={app.settings.audioOffset}
+      displayValue={`${Math.round(app.settings.audioOffset)} ms`}
+      oninput={(v) => app.setCalibration("audio", v)}
     />
 
     <RangeSlider

@@ -123,6 +123,7 @@ const SFX_CONFIG = {
 class MusicTrack {
     private readonly engine: AudioEngine;
     private current: MusicEntry | null = null;
+    private startedAt: number | null = null;
 
     constructor(engine: AudioEngine) {
         this.engine = engine;
@@ -130,6 +131,15 @@ class MusicTrack {
 
     get isPlaying(): boolean {
         return this.current !== null;
+    }
+
+    /**
+     * AudioContext time at which buffer position `offset` was scheduled to start
+     * (the t0 actually passed to source.start). Use this as the origin of any chart clock
+     * instead of the `startAt` you asked for: play() clamps it to ctx.currentTime.
+     */
+    get startTime(): number | null {
+        return this.current ? this.startedAt : null;
     }
 
     play(options: MusicPlayOptions): boolean {
@@ -172,6 +182,7 @@ class MusicTrack {
 
         source.start(t0, offset);
         this.current = entry;
+        this.startedAt = t0;
         this.engine.resetBeatTracking();
         return true;
     }
@@ -272,6 +283,8 @@ class AudioEngine {
     readonly sfx: SfxTrack = new SfxTrack(this);
 
     vizBoostGain = 1.6;
+    /** Extra manual delay (seconds) between the audio clock and what the player actually hears. */
+    private syncOffset = 0;
     muted: boolean;
     musicVolume: number;
     sfxVolume: number;
@@ -350,6 +363,61 @@ class AudioEngine {
 
     get currentTime(): number {
         return this.ctx?.currentTime ?? 0;
+    }
+
+    /** Manual audio-delay calibration in ms. Positive = sound reaches the player later than the clock says. */
+    setSyncOffsetMs(ms: number): void {
+        const n = Number(ms);
+        this.syncOffset = Number.isFinite(n) ? n / 1000 : 0;
+    }
+
+    /** What the browser reports for the output path (seconds). Often 0 on Linux or Bluetooth, hence the manual offset. */
+    getReportedOutputLatency(): number {
+        const ctx = this.ctx;
+        if (!ctx) return 0;
+        const out = (ctx as AudioContext & { outputLatency?: number }).outputLatency;
+        return (ctx.baseLatency || 0) + (Number.isFinite(out) ? out! : 0);
+    }
+
+    /**
+     * Position (in AudioContext-time) of the sample the player is hearing *right now*,
+     * i.e. ctx.currentTime minus the output latency, minus the manual offset.
+     *
+     * ctx.currentTime is the time the graph is being *rendered*; the sound only leaves the
+     * speakers outputLatency later. getOutputTimestamp() maps the device's real output position
+     * onto performance.now(), which also removes the coarse stepping of currentTime
+     * (it advances in whole audio-buffer chunks, not smoothly per frame).
+     */
+    getPlaybackTime(): number {
+        const ctx = this.ctx;
+        if (!ctx) return 0;
+
+        let t: number | null = null;
+        try {
+            const ts = ctx.getOutputTimestamp();
+            if (ts.contextTime !== undefined && ts.performanceTime !== undefined && ts.performanceTime > 0) {
+                const est = Math.min(
+                    ctx.currentTime,
+                    ts.contextTime + (performance.now() - ts.performanceTime) / 1000,
+                );
+                if (est > ctx.currentTime - 1) t = est; // sanity: reject stale/garbage timestamps
+            }
+        } catch { }
+
+        if (t === null) t = ctx.currentTime - this.getReportedOutputLatency();
+        return t - this.syncOffset;
+    }
+
+    /** For logging: how far "heard time" currently lags the render clock, in ms. */
+    getSyncDebug(): { baseMs: number; outputMs: number; heardLagMs: number; manualMs: number } {
+        const ctx = this.ctx;
+        const out = ctx ? (ctx as AudioContext & { outputLatency?: number }).outputLatency : 0;
+        return {
+            baseMs: Math.round((ctx?.baseLatency || 0) * 1000),
+            outputMs: Math.round((Number.isFinite(out) ? out! : 0) * 1000),
+            heardLagMs: ctx ? Math.round((ctx.currentTime - (this.getPlaybackTime() + this.syncOffset)) * 1000) : 0,
+            manualMs: Math.round(this.syncOffset * 1000),
+        };
     }
 
     isMuted(): boolean {

@@ -32,7 +32,7 @@ export type LaunchPhase = "idle" | "intro" | "reveal" | "playing";
 export const LAUNCH_TIMING = { move: 750, hold: 1000, reveal: 700 } as const;
 
 export type ScreenName = 'title' | 'main' | 'songs' | 'howto' | 'settings' | 'results';
-export type CalibrationField = 'speed' | 'latency' | 'sens';
+export type CalibrationField = 'speed' | 'latency' | 'audio' | 'sens';
 
 export interface DiffMeta {
   label: string;
@@ -43,6 +43,8 @@ export interface DiffMeta {
 export interface AppSettings {
   speed: number;
   latency: number;
+  /** audio output delay compensation, ms */
+  audioOffset: number;
   sens: number;
   camera: CameraConfig;
 }
@@ -68,6 +70,7 @@ export const DEFAULT_CAMERA: Readonly<CameraConfig> = {
 export const DEFAULT_SETTINGS: Readonly<AppSettings> = {
   speed: 1,
   latency: 60,
+  audioOffset: 0,
   sens: 1.2,
   camera: { ...DEFAULT_CAMERA },
 };
@@ -115,6 +118,7 @@ function loadSettings(): AppSettings {
     return {
       speed: clampNum(raw.speed, 0.5, 3, DEFAULT_SETTINGS.speed),
       latency: clampNum(raw.latency, 0, 250, DEFAULT_SETTINGS.latency),
+      audioOffset: clampNum(raw.audioOffset, -200, 500, DEFAULT_SETTINGS.audioOffset),
       sens: clampNum(raw.sens, 0.6, 3, DEFAULT_SETTINGS.sens),
       camera: sanitizeCameraSettings(raw.camera),
     };
@@ -300,6 +304,7 @@ class AppStore {
         songId: song.id,
         speed: this.settings.speed,
         latency: this.settings.latency,
+        audioOffset: this.settings.audioOffset,
         sens: this.settings.sens,
       });
     } catch (err) {
@@ -336,6 +341,7 @@ class AppStore {
   setCalibration(field: CalibrationField, rawValue: unknown): void {
     if (field === 'speed') this.settings.speed = clampNum(rawValue, 0.5, 3, DEFAULT_SETTINGS.speed);
     else if (field === 'latency') this.settings.latency = clampNum(rawValue, 0, 250, DEFAULT_SETTINGS.latency);
+    else if (field === 'audio') this.settings.audioOffset = clampNum(rawValue, -200, 500, DEFAULT_SETTINGS.audioOffset);
     else if (field === 'sens') this.settings.sens = clampNum(rawValue, 0.6, 3, DEFAULT_SETTINGS.sens);
     this.saveSettings();
   }
