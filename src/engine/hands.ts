@@ -1,5 +1,5 @@
-import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
-import { FingerTracker, type FingersState, type HandSide, type Landmark, type RawHandInput } from './fingers.ts';
+import { FingerTracker, type FingersState } from './fingers.ts';
+import type { DelegatePref, FromWorker, ResultMsg, ToWorker } from './hands-protocol.ts';
 
 export type TargetFpsOption = 'max' | 240 | 120 | 60 | 30 | number;
 
@@ -31,14 +31,6 @@ export interface ConfigureCameraResult {
   stream?: MediaStream | null;
 }
 
-type FrameSource = HTMLVideoElement | VideoFrame | HTMLCanvasElement | OffscreenCanvas;
-
-interface RoiVariant {
-  x0: number;
-  x1: number;
-  filter: string;
-}
-
 const baseHref = typeof document !== 'undefined' ? document.baseURI : import.meta.url;
 const WASM = new URL('node_modules/@mediapipe/tasks-vision/wasm', baseHref).href;
 const MODEL = new URL('assets/models/hand_landmarker.task', baseHref).href;
@@ -46,13 +38,31 @@ const BASE_VIDEO_SIZE: MediaTrackConstraints = {
   width: { min: 480, ideal: 640, max: 1280 },
   height: { min: 270, ideal: 480, max: 720 },
 };
-const ROI_SIZE = 256;
 
 export const DEFAULT_CAMERA_CONFIG: Readonly<CameraConfig> = {
   deviceId: '',
   targetFps: 'max',
   mirror: true,
 };
+
+// Quick A/B switches without rebuilding, e.g. in the console:
+//   localStorage.setItem('rh-delegate', 'CPU'); localStorage.setItem('rh-roi', 'off'); location.reload()
+function readDelegatePref(): DelegatePref {
+  try {
+    const v = localStorage.getItem('rh-delegate')?.toUpperCase();
+    return v === 'GPU' || v === 'CPU' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+function readRoiPref(): boolean {
+  try {
+    return localStorage.getItem('rh-roi') !== 'off';
+  } catch {
+    return true;
+  }
+}
 
 function desiredFpsValue(targetFps: TargetFpsOption, capMax: number): number {
   if (targetFps === 'max' || !Number.isFinite(Number(targetFps)) || Number(targetFps) <= 0) {
@@ -97,31 +107,6 @@ async function tuneWebcamTrack(track: MediaStreamTrack, targetFps: TargetFpsOpti
   return track.getSettings?.() ?? best;
 }
 
-function sourceDimensions(source: FrameSource | null | undefined): { width: number; height: number } {
-  if (!source) return { width: 0, height: 0 };
-  if ('videoWidth' in source && source.videoWidth) {
-    return { width: source.videoWidth, height: source.videoHeight };
-  }
-  if ('displayWidth' in source && source.displayWidth) {
-    return { width: source.displayWidth, height: source.displayHeight };
-  }
-  if ('codedWidth' in source && source.codedWidth) {
-    return { width: source.codedWidth, height: source.codedHeight };
-  }
-
-  //? here source its assumed to have width and height, if not when ggs lmao
-  //@ts-ignore
-  return { width: source.width, height: source.height };
-}
-
-function makeCanvas(w: number, h: number): HTMLCanvasElement | OffscreenCanvas {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
-}
-
 export class Hands {
   private readonly video: HTMLVideoElement;
   private readonly onStreamStatus?: (status: unknown) => void;
@@ -142,24 +127,23 @@ export class Hands {
     exposureMs: null,
   };
 
-  private lm: HandLandmarker | null = null;
-  private roiLm: HandLandmarker | null = null;
-  private roiCanvas: HTMLCanvasElement | OffscreenCanvas | null = null;
-  private roiCtx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
-  private roiFrameCounter = 0;
-  private roiLastHit: Record<HandSide, number> = { left: -1e9, right: -1e9 };
-  private roiVariant: Record<HandSide, number> = { left: 0, right: 0 };
+  // --- inference worker ---
+  private worker: Worker | null = null;
+  private workerReady: Promise<void> | null = null;
+  private modelReady = false;
+  /** Only one frame is ever in flight; camera frames that arrive meanwhile are dropped, never queued. */
+  private inFlight = false;
 
   private frames: number[] = [];
   private webcamFrames: number[] = [];
   private msAvg = 0;
-  private lastDetectTs = 0;
   private lastVideoTime = -1;
-  private lastLog = 0;
-  private modelPromise: Promise<void> | null = null;
   private vfcId: number | null = null;
   private switchSeq = 0;
   private activeConfig: CameraConfig = { ...DEFAULT_CAMERA_CONFIG };
+
+  private dbg = { detect: 0, rescue: 0, lag: 0, n: 0, skipped: 0 };
+  private dbgLast = 0;
 
   constructor(video: HTMLVideoElement, { onStreamStatus }: HandsOptions = {}) {
     this.video = video;
@@ -191,63 +175,76 @@ export class Hands {
     return { ...this.stats };
   }
 
+  private send(msg: ToWorker, transfer: Transferable[] = []): void {
+    this.worker?.postMessage(msg, transfer);
+  }
+
   async initModel(): Promise<void> {
-    if (this.lm) return;
-    if (!this.modelPromise) {
-      this.modelPromise = (async () => {
-        if (!this.roiCanvas) {
-          this.roiCanvas = makeCanvas(ROI_SIZE, ROI_SIZE);
-          this.roiCtx = this.roiCanvas.getContext('2d') as
-            | CanvasRenderingContext2D
-            | OffscreenCanvasRenderingContext2D
-            | null;
-        }
+    if (this.workerReady) return this.workerReady;
 
-        const vision = await FilesetResolver.forVisionTasks(WASM);
-        const primaryOpts = (delegate: 'GPU' | 'CPU') => ({
-          baseOptions: { modelAssetPath: MODEL, delegate },
-          runningMode: 'VIDEO' as const,
-          numHands: 2,
-          minHandDetectionConfidence: 0.18,
-          minHandPresenceConfidence: 0.20,
-          minTrackingConfidence: 0.20,
-        });
-        const roiOpts = (delegate: 'GPU' | 'CPU') => ({
-          baseOptions: { modelAssetPath: MODEL, delegate },
-          runningMode: 'IMAGE' as const,
-          numHands: 1,
-          minHandDetectionConfidence: 0.14,
-          minHandPresenceConfidence: 0.18,
-          minTrackingConfidence: 0.18,
-        });
+    this.workerReady = new Promise<void>((resolve, reject) => {
+      // The literal `new Worker(new URL(...))` form is what lets Vite bundle the worker.
+      const worker = new Worker(new URL('./hands.worker.ts', import.meta.url), { name: 'hands-landmarker' });
+      this.worker = worker;
 
-        try {
-          this.lm = await HandLandmarker.createFromOptions(vision, primaryOpts('GPU'));
-          this.stats.delegate = 'GPU';
-        } catch (err) {
-          console.warn('No GPU available, using CPU:', err);
-          this.lm = await HandLandmarker.createFromOptions(vision, primaryOpts('CPU'));
-          this.stats.delegate = 'CPU';
-        }
-
-        if (this.stats.delegate) {
-          try {
-            this.roiLm = await HandLandmarker.createFromOptions(vision, roiOpts(this.stats.delegate));
-          } catch (err) {
-            console.warn('Could not initialize secondary ROI:', err);
-            this.roiLm = null;
+      worker.onmessage = (e: MessageEvent<FromWorker>) => {
+        const m = e.data;
+        if (m.type === 'ready') {
+          this.stats.delegate = m.delegate;
+          this.modelReady = true;
+          console.info(`[hands] worker ready · delegate=${m.delegate} · roi=${m.roi}`);
+          resolve();
+        } else if (m.type === 'result') {
+          this.onWorkerResult(m);
+        } else if (m.type === 'error') {
+          if (!this.modelReady) {
+            reject(new Error(m.message));
+          } else {
+            console.warn('[hands] worker frame error:', m.message);
+            if (m.seq === this.switchSeq) this.inFlight = false;
           }
         }
-      })().catch((err) => {
-        this.modelPromise = null;
-        throw err;
+      };
+
+      worker.onerror = (e) => {
+        const err = new Error(e.message || 'Hands worker crashed');
+        console.error('[hands] worker error:', e);
+        if (!this.modelReady) reject(err);
+        else this.inFlight = false;
+      };
+
+      this.send({
+        type: 'init',
+        wasmUrl: WASM,
+        modelUrl: MODEL,
+        delegate: readDelegatePref(),
+        roi: readRoiPref(),
       });
-    }
-    await this.modelPromise;
+    }).catch((err) => {
+      this.disposeWorker();
+      throw err;
+    });
+
+    return this.workerReady;
+  }
+
+  private disposeWorker(): void {
+    this.worker?.terminate();
+    this.worker = null;
+    this.workerReady = null;
+    this.modelReady = false;
+    this.inFlight = false;
+  }
+
+  /** Call when the whole Hands instance is no longer needed. */
+  dispose(): void {
+    void this.stopVideoSource();
+    this.disposeWorker();
   }
 
   async stopVideoSource(): Promise<void> {
     this.ready = false;
+    this.inFlight = false;
     this.frames = [];
     this.webcamFrames = [];
     this.stats.fps = 0;
@@ -256,8 +253,8 @@ export class Hands {
 
     if (this.vfcId != null && this.video.cancelVideoFrameCallback) {
       try { this.video.cancelVideoFrameCallback(this.vfcId); } catch { }
-      this.vfcId = null;
     }
+    this.vfcId = null;
 
     const oldStream = this.video.srcObject as MediaStream | null;
     if (oldStream && typeof oldStream.getTracks === 'function') {
@@ -269,7 +266,7 @@ export class Hands {
     this.lastVideoTime = -1;
     this.fingerTracker.reset();
     this.fingers = this.fingerTracker.update([], 0, this.mirror);
-    this.roiLastHit = { left: -1e9, right: -1e9 };
+    this.send({ type: 'reset' });
   }
 
   async start(config: CameraConfig = DEFAULT_CAMERA_CONFIG): Promise<ConfigureCameraResult> {
@@ -305,7 +302,7 @@ export class Hands {
         this.vfcId = this.video.requestVideoFrameCallback(onFrame);
         this.webcamFrames.push(now);
         while (this.webcamFrames.length && now - this.webcamFrames[0]! > 1000) this.webcamFrames.shift();
-        this.processFrameSource(this.video, now);
+        this.pump(now);
       };
       this.vfcId = this.video.requestVideoFrameCallback(onFrame);
     }
@@ -360,8 +357,8 @@ export class Hands {
       : null;
   }
 
+  /** Fallback driver for browsers without requestVideoFrameCallback. */
   tick(now: number): void {
-    // requestVideoFrameCallback drives detection when available; tick() is only the fallback.
     if (
       this.vfcId !== null
       || !this.ready
@@ -371,139 +368,49 @@ export class Hands {
       return;
     }
     this.lastVideoTime = this.video.currentTime;
-    this.processFrameSource(this.video, now);
+    this.pump(now);
   }
 
-  private detectMissingSideROI(
-    source: FrameSource,
-    srcW: number,
-    srcH: number,
-    rawSide: HandSide,
-    variantIdx: number,
-  ): RawHandInput | null {
-    if (!this.roiLm || !this.roiCtx || !this.roiCanvas) return null;
-
-    const variants: readonly RoiVariant[] = rawSide === 'left'
-      ? [
-        { x0: 0.0, x1: 0.52, filter: 'none' },
-        { x0: 0.0, x1: 0.46, filter: 'contrast(1.3) brightness(0.94)' },
-        { x0: 0.0, x1: 0.54, filter: 'contrast(1.3) brightness(0.94)' },
-      ]
-      : [
-        { x0: 0.48, x1: 1.0, filter: 'none' },
-        { x0: 0.54, x1: 1.0, filter: 'contrast(1.3) brightness(0.94)' },
-        { x0: 0.46, x1: 1.0, filter: 'contrast(1.3) brightness(0.94)' },
-      ];
-
-    const v = variants[variantIdx % variants.length]!;
-    const sx = Math.round(srcW * v.x0);
-    const sw = Math.max(16, Math.round(srcW * (v.x1 - v.x0)));
-    const scale = Math.min(ROI_SIZE / sw, ROI_SIZE / srcH);
-    const dw = sw * scale;
-    const dh = srcH * scale;
-    const dx = (ROI_SIZE - dw) / 2;
-    const dy = (ROI_SIZE - dh) / 2;
-
-    const ctx = this.roiCtx;
-    ctx.save();
-    ctx.filter = 'none';
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, ROI_SIZE, ROI_SIZE);
-    if (v.filter !== 'none') ctx.filter = v.filter;
-    ctx.drawImage(source as CanvasImageSource, sx, 0, sw, srcH, dx, dy, dw, dh);
-    ctx.restore();
-
-    const r = this.roiLm.detect(this.roiCanvas as HTMLCanvasElement);
-    if (!r.landmarks?.length) return null;
-
-    const mapPoint = (p: Landmark): Landmark => ({
-      x: (sx + ((p.x * ROI_SIZE - dx) / dw) * sw) / srcW,
-      y: (dy + ((p.y * ROI_SIZE - dy) / dh) * shOrHeight(srcH)) / srcH,
-      z: p.z,
-    });
-
-    return {
-      lm: r.landmarks[0]!.map(mapPoint),
-      world: r.worldLandmarks?.[0],
-      rescued: true,
-    };
-  }
-
-  private rescueMissingHands(
-    source: FrameSource,
-    srcW: number,
-    srcH: number,
-    rawHands: RawHandInput[],
-    now: number,
-  ): RawHandInput[] {
-    if (!this.roiLm || rawHands.length >= 2) return rawHands;
-
-    const missing: HandSide[] = [];
-    if (!rawHands.some((h) => h.lm![8]!.x < 0.5)) missing.push('left');
-    if (!rawHands.some((h) => h.lm![8]!.x >= 0.5)) missing.push('right');
-    if (!missing.length) return rawHands;
-
-    this.roiFrameCounter++;
-    const side: HandSide = missing.length === 1
-      ? missing[0]!
-      : (this.roiFrameCounter % 2 === 0 ? 'left' : 'right');
-    const stride = now - this.roiLastHit[side] < 600 ? 2 : 4;
-    if (this.roiFrameCounter % stride !== 0) return rawHands;
-
-    const found = this.detectMissingSideROI(source, srcW, srcH, side, this.roiVariant[side]);
-    if (found?.lm) {
-      const tipX = found.lm[8]!.x;
-      const tipY = found.lm[8]!.y;
-      const duplicate = rawHands.some((h) => Math.hypot(h.lm![8]!.x - tipX, h.lm![8]!.y - tipY) < 0.095);
-      if (!duplicate) {
-        this.roiLastHit[side] = now;
-        return [...rawHands, found];
-      }
+  /** Grab the current video frame and hand it to the worker, unless it is still busy. */
+  private pump(now: number): void {
+    if (!this.ready || !this.modelReady || !this.worker) return;
+    if (this.inFlight) {
+      this.dbg.skipped++;
+      return;
     }
+    const v = this.video;
+    if (v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
 
-    this.roiVariant[side] = (this.roiVariant[side] + 1) % 3;
-    return rawHands;
+    this.inFlight = true;
+    const seq = this.switchSeq;
+    createImageBitmap(v)
+      .then((bitmap) => {
+        if (seq !== this.switchSeq || !this.worker) {
+          bitmap.close();
+          return;
+        }
+        this.send({ type: 'frame', bitmap, ts: now, seq }, [bitmap]);
+      })
+      .catch((err) => {
+        if (seq === this.switchSeq) this.inFlight = false;
+        console.warn('[hands] createImageBitmap failed:', err);
+      });
   }
 
-  private lastProcessed = 0;
-  private readonly minInterval = 1000 / 60;
+  private onWorkerResult(m: ResultMsg): void {
+    if (m.seq !== this.switchSeq) return; // stale result from a previous camera session
+    this.inFlight = false;
 
-  private dbg = { detect: 0, rescue: 0, total: 0, n: 0, over16: 0, max: 0 };
-  private dbgLast = 0;
+    const done = performance.now();
+    this.stats.width = this.video.videoWidth || this.stats.width;
+    this.stats.height = this.video.videoHeight || this.stats.height;
 
-  private processFrameSource(source: FrameSource, now: number): void {
-    if (now - this.lastProcessed < this.minInterval - 1) return;
-    this.lastProcessed = now;
-    if (!this.lm || !this.ready) return;
-    const { width, height } = sourceDimensions(source);
-    if (!width || !height) return;
-    this.stats.width = width;
-    this.stats.height = height;
+    // Capture time, not arrival time, so smoothing/velocity math isn't skewed by worker latency.
+    this.fingers = this.fingerTracker.update(m.hands, m.ts, this.mirror);
 
-    const detectTs = Math.max(Math.round(now), this.lastDetectTs + 1);
-    this.lastDetectTs = detectTs;
-
-    const t0 = performance.now();
-    const res = this.lm.detectForVideo(source as HTMLVideoElement, detectTs);
-    const t1 = performance.now();
-    let rawHands: RawHandInput[] = res.landmarks.map((lm, i) => ({
-      lm,
-      world: res.worldLandmarks?.[i],
-    }));
-    rawHands = this.rescueMissingHands(source, width, height, rawHands, now);
-    const t2 = performance.now();
-
-    const d = this.dbg;
-    d.detect += t1 - t0;
-    d.rescue += t2 - t1;
-    d.total += t2 - t0;
-    d.max = Math.max(d.max, t2 - t0);
-    if (t2 - t0 > 16.7) d.over16++;
-    d.n++;
-
-    this.msAvg = this.msAvg * 0.9 + (t2 - t0) * 0.1;
-    this.frames.push(now);
-    while (this.frames.length && now - this.frames[0]! > 1000) this.frames.shift();
+    this.msAvg = this.msAvg * 0.9 + (m.detectMs + m.rescueMs) * 0.1;
+    this.frames.push(done);
+    while (this.frames.length && done - this.frames[0]! > 1000) this.frames.shift();
     this.stats.fps = this.frames.length;
     this.stats.ms = Math.round(this.msAvg);
 
@@ -511,19 +418,19 @@ export class Hands {
       this.stats.cameraFps = this.webcamFrames.length;
     }
 
-    if (now - this.lastLog > 10000) {
-      this.lastLog = now;
+    const d = this.dbg;
+    d.detect += m.detectMs;
+    d.rescue += m.rescueMs;
+    d.lag += done - m.ts;
+    d.n++;
+    if (done - this.dbgLast > 3000 && d.n) {
+      this.dbgLast = done;
       console.info(
-        `[perf] n=${d.n} detect=${(d.detect / d.n).toFixed(1)}ms ` +
-        `rescue=${(d.rescue / d.n).toFixed(1)}ms total=${(d.total / d.n).toFixed(1)}ms ` +
-        `max=${d.max.toFixed(0)}ms >16ms=${d.over16} ` +
-        `cam=${this.webcamFrames.length}fps ${this.stats.delegate} ${width}x${height}`
+        `[perf] n=${d.n} detect=${(d.detect / d.n).toFixed(1)}ms rescue=${(d.rescue / d.n).toFixed(1)}ms ` +
+        `lag(capture→result)=${(d.lag / d.n).toFixed(0)}ms skipped=${d.skipped} ` +
+        `cam=${this.webcamFrames.length}fps ${this.stats.delegate} ${this.stats.width}x${this.stats.height}`,
       );
-      this.dbg = { detect: 0, rescue: 0, total: 0, n: 0, over16: 0, max: 0 };
+      this.dbg = { detect: 0, rescue: 0, lag: 0, n: 0, skipped: 0 };
     }
-
-    this.fingers = this.fingerTracker.update(rawHands, now, this.mirror);
   }
 }
-
-const shOrHeight = (h: number): number => h;

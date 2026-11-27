@@ -12,4 +12,5 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'esnext',
   },
+  worker: { format: 'iife' },
 });

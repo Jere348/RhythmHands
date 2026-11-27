@@ -97,12 +97,20 @@ let run: ActiveRun | null = null;
 let actx: AudioContext | null = null;
 let starting = false;
 
-/**
- * The camera <video> is owned by the engine. Previously it was only assigned in
- * initGameEngine() (i.e. when a game screen mounted), so configureCamera() at boot
- * found `video === null` and bailed out silently.
- * Kept in the DOM (not display:none) so requestVideoFrameCallback keeps firing.
- */
+const POSE_TAU = 0.045;
+const smoothPitch: Record<HandSide, { pitch: number; wasActive: boolean }> = {
+  left: { pitch: 0.5, wasActive: false },
+  right: { pitch: 0.5, wasActive: false },
+};
+
+function smoothed<T extends { active: boolean; pitch: number }>(side: HandSide, f: T, dt: number): T {
+  const s = smoothPitch[side];
+  if (!s.wasActive) s.pitch = f.pitch;          // snap on first detection
+  else s.pitch += (f.pitch - s.pitch) * (1 - Math.exp(-dt / POSE_TAU));
+  s.wasActive = true;
+  return { ...f, pitch: s.pitch };
+}
+
 function ensureCameraVideo(): HTMLVideoElement {
   if (video) return video;
   const el = document.createElement('video');
@@ -149,7 +157,6 @@ export function onCountdown(cb: (value: number | null) => void): () => void {
   return () => countdownCbs.delete(cb);
 }
 
-/** Called once the intro transition finishes so the 3s countdown starts after SongIntro. */
 export function beginGameCountdown(): void {
   triggerCountdownFn?.();
 }
@@ -500,9 +507,12 @@ function getMelodyFingers(dt: number): Partial<Record<HandSide, MelodyCursorFing
   if (keys.has('ArrowDown') || keys.has('KeyK')) kb.right.pitch = Math.max(0, kb.right.pitch - rate);
 
   const cam = hands?.fingers;
+  if (!cam?.left?.active) smoothPitch.left.wasActive = false;
+  if (!cam?.right?.active) smoothPitch.right.wasActive = false;
+
   return {
-    left: cam?.left?.active ? cam.left : kb.left,
-    right: cam?.right?.active ? cam.right : kb.right,
+    left: cam?.left?.active ? smoothed('left', cam.left, dt) : kb.left,
+    right: cam?.right?.active ? smoothed('right', cam.right, dt) : kb.right,
   };
 }
 
