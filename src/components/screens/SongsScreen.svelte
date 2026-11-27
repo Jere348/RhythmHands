@@ -13,7 +13,7 @@
     extractCoverPalette,
     type CoverPalette,
   } from "../../utils/coverColor.ts";
-  import SongTrackBox from "../songs/SongTrackBox.svelte";
+  import SongTrackBox from "../ui/SongTrackBox.svelte";
   import BentoGridBackground from "../layout/BentoGridBackground.svelte";
 
   const ROW_H = 96;
