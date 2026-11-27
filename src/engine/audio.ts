@@ -1,20 +1,14 @@
 import { createRealtimeBpmAnalyzer, type BpmAnalyzer } from 'realtime-bpm-analyzer';
 
 const STORAGE_AUDIO = 'rh-audio';
-const BGM_BASE_PATH = 'assets/audio/backgroundMusic';
 const DEFAULT_MASTER_GAIN = 0.85;
 const DEFAULT_MUSIC_VOLUME = 1;
 const DEFAULT_SFX_VOLUME = 0.9;
-const BGM_ACTIVE_LEVEL = 0.42;
-const PREVIEW_ACTIVE_LEVEL = 0.68;
+const MAX_CACHED_BUFFERS = 8;
 
-const BGM_TRACKS: readonly string[] = [
-    'batchbug-better-day.mp3',
-    'liqwyd-let-go.mp3',
-    'roa-music-skywish.mp3',
-    'tubebackr-get-away.mp3',
-    'vtemo-massive.mp3',
-];
+//?========================================================================================================================================
+//? TYPES
+//?========================================================================================================================================
 
 interface SfxNote {
     f: number;
@@ -30,40 +24,7 @@ interface SfxSpec {
     notes: SfxNote[];
 }
 
-const SFX_CONFIG = {
-    tick: { type: 'sine', notes: [{ f: 1180, to: 640, dur: 0.032, peak: 0.08, delay: 0 }] },
-    blip: { type: 'sine', notes: [{ f: 1180, to: 640, dur: 0.032, peak: 0.08, delay: 0 }] },
-    switch: { type: 'triangle', notes: [{ f: 520, to: 920, dur: 0.048, peak: 0.075, delay: 0 }] },
-    back: { type: 'sine', notes: [{ f: 480, to: 240, dur: 0.085, peak: 0.075, delay: 0 }] },
-    confirm: {
-        type: 'triangle',
-        lowpass: 3200,
-        notes: [
-            { f: 523.25, dur: 0.22, peak: 0.09, delay: 0 },
-            { f: 783.99, dur: 0.22, peak: 0.09, delay: 0.028 },
-            { f: 1174.66, dur: 0.22, peak: 0.09, delay: 0.056 },
-        ],
-    },
-    fanfare: {
-        type: 'triangle',
-        notes: [
-            { f: 523.25, dur: 0.34, peak: 0.095, delay: 0 },
-            { f: 659.25, dur: 0.34, peak: 0.095, delay: 0.055 },
-            { f: 783.99, dur: 0.34, peak: 0.095, delay: 0.11 },
-            { f: 1046.5, dur: 0.34, peak: 0.095, delay: 0.165 },
-            { f: 1318.5, dur: 0.34, peak: 0.095, delay: 0.22 },
-        ],
-    },
-} satisfies Record<string, SfxSpec>;
-
 export type SfxName = keyof typeof SFX_CONFIG;
-
-export interface Song {
-    id: string;
-    audio?: string | null;
-    previewStart?: number | string | null;
-    previewDuration?: number | string | null;
-}
 
 export type BeatSource = 'library' | 'fallback';
 export type BpmStatus = BpmAnalyzer['state']['status'];
@@ -96,6 +57,16 @@ export interface BeatState {
     fallbackBeats: number;
 }
 
+export interface MusicPlayOptions {
+    buffer: AudioBuffer;
+    startAt?: number;
+    offset?: number;
+    loop?: boolean | { start: number; end: number };
+    level?: number;
+    fadeIn?: number;
+    onEnded?: () => void;
+}
+
 interface StoredAudioSettings {
     muted?: boolean;
     musicVolume?: number;
@@ -108,40 +79,205 @@ function clamp01(value: unknown, fallback: number): number {
     return Math.max(0, Math.min(1, num));
 }
 
-function errorMessage(err: unknown): string {
-    return err instanceof Error ? err.message : String(err);
+interface MusicEntry {
+    source: AudioBufferSourceNode;
+    gain: GainNode;
 }
+
+//?========================================================================================================================================
+//? CONSTANTS
+//?========================================================================================================================================
+
+const SFX_CONFIG = {
+    tick: { type: 'sine', notes: [{ f: 1180, to: 640, dur: 0.032, peak: 0.08, delay: 0 }] },
+    blip: { type: 'sine', notes: [{ f: 1180, to: 640, dur: 0.032, peak: 0.08, delay: 0 }] },
+    switch: { type: 'triangle', notes: [{ f: 520, to: 920, dur: 0.048, peak: 0.075, delay: 0 }] },
+    back: { type: 'sine', notes: [{ f: 480, to: 240, dur: 0.085, peak: 0.075, delay: 0 }] },
+    click: { type: 'sine', notes: [{ f: 880, dur: 0.05, peak: 0.15, delay: 0 }] },
+    clickAccent: { type: 'sine', notes: [{ f: 1320, dur: 0.05, peak: 0.15, delay: 0 }] },
+    confirm: {
+        type: 'triangle',
+        lowpass: 3200,
+        notes: [
+            { f: 523.25, dur: 0.22, peak: 0.09, delay: 0 },
+            { f: 783.99, dur: 0.22, peak: 0.09, delay: 0.028 },
+            { f: 1174.66, dur: 0.22, peak: 0.09, delay: 0.056 },
+        ],
+    },
+    fanfare: {
+        type: 'triangle',
+        notes: [
+            { f: 523.25, dur: 0.34, peak: 0.095, delay: 0 },
+            { f: 659.25, dur: 0.34, peak: 0.095, delay: 0.055 },
+            { f: 783.99, dur: 0.34, peak: 0.095, delay: 0.11 },
+            { f: 1046.5, dur: 0.34, peak: 0.095, delay: 0.165 },
+            { f: 1318.5, dur: 0.34, peak: 0.095, delay: 0.22 },
+        ],
+    },
+} satisfies Record<string, SfxSpec>;
+
+//?========================================================================================================================================
+//? TRACKS
+//?========================================================================================================================================
+
+class MusicTrack {
+    private readonly engine: AudioEngine;
+    private current: MusicEntry | null = null;
+
+    constructor(engine: AudioEngine) {
+        this.engine = engine;
+    }
+
+    get isPlaying(): boolean {
+        return this.current !== null;
+    }
+
+    play(options: MusicPlayOptions): boolean {
+        const ctx = this.engine.ensureContext();
+        const bus = this.engine.musicGain;
+        if (!ctx || !bus) return false;
+
+        this.stop({ fade: 0.05 });
+
+        const { buffer, startAt, offset = 0, loop = false, level = 1, fadeIn = 0, onEnded } = options;
+        const t0 = Math.max(startAt ?? 0, ctx.currentTime);
+        const source = ctx.createBufferSource();
+        const gain = ctx.createGain();
+
+        source.buffer = buffer;
+        if (loop) {
+            source.loop = true;
+            if (typeof loop === 'object') {
+                source.loopStart = loop.start;
+                source.loopEnd = loop.end;
+            }
+        }
+
+        if (fadeIn > 0) {
+            gain.gain.setValueAtTime(0.001, t0);
+            gain.gain.linearRampToValueAtTime(level, t0 + fadeIn);
+        } else {
+            gain.gain.setValueAtTime(level, t0);
+        }
+
+        source.connect(gain).connect(bus);
+
+        const entry: MusicEntry = { source, gain };
+        source.onended = () => {
+            if (this.current === entry) this.current = null;
+            try { source.disconnect(); } catch { }
+            try { gain.disconnect(); } catch { }
+            onEnded?.();
+        };
+
+        source.start(t0, offset);
+        this.current = entry;
+        this.engine.resetBeatTracking();
+        return true;
+    }
+
+    stop({ fade = 0 }: { fade?: number } = {}): void {
+        const entry = this.current;
+        if (!entry) return;
+        this.current = null;
+
+        const { source, gain } = entry;
+        const ctx = this.engine.ctx;
+        const release = () => {
+            try { source.disconnect(); } catch { }
+            try { gain.disconnect(); } catch { }
+        };
+        source.onended = release;
+
+        if (!ctx || fade <= 0) {
+            try { source.stop(); } catch { }
+            release();
+        } else {
+            const now = ctx.currentTime;
+            gain.gain.cancelScheduledValues(now);
+            gain.gain.setTargetAtTime(0.0001, now, fade / 3);
+            try { source.stop(now + fade); } catch { }
+        }
+
+        this.engine.resetBeatTracking();
+    }
+
+    fadeTo(level: number, timeConstant = 0.2): void {
+        const entry = this.current;
+        if (entry) this.engine.setGainTarget(entry.gain, level, timeConstant);
+    }
+}
+
+class SfxTrack {
+    private readonly engine: AudioEngine;
+
+    constructor(engine: AudioEngine) {
+        this.engine = engine;
+    }
+
+    play(kind: SfxName = 'tick', at?: number): void {
+        const spec: SfxSpec | undefined = SFX_CONFIG[kind];
+        if (!spec) return;
+
+        try {
+            const ctx = this.engine.ensureContext();
+            const bus = this.engine.sfxGain;
+            if (!ctx || !bus || this.engine.muted || this.engine.sfxVolume <= 0) return;
+            const start = Math.max(at ?? 0, ctx.currentTime);
+
+            for (const note of spec.notes) {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                const t0 = start + note.delay;
+
+                osc.type = spec.type;
+                osc.frequency.setValueAtTime(note.f, t0);
+                if (note.to) {
+                    osc.frequency.exponentialRampToValueAtTime(note.to, t0 + note.dur * 0.85);
+                }
+
+                gain.gain.setValueAtTime(0.001, t0);
+                gain.gain.linearRampToValueAtTime(note.peak, t0 + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.0008, t0 + note.dur);
+
+                if (spec.lowpass) {
+                    const lp = ctx.createBiquadFilter();
+                    lp.type = 'lowpass';
+                    lp.frequency.setValueAtTime(spec.lowpass, t0);
+                    osc.connect(lp).connect(gain).connect(bus);
+                } else {
+                    osc.connect(gain).connect(bus);
+                }
+
+                osc.start(t0);
+                osc.stop(t0 + note.dur + 0.02);
+            }
+        } catch { }
+    }
+}
+
+//?========================================================================================================================================
+//? ENGINE
+//?========================================================================================================================================
 
 class AudioEngine {
     ctx: AudioContext | null = null;
     masterGain: GainNode | null = null;
     musicGain: GainNode | null = null;
-    bgmGain: GainNode | null = null;
-    previewGain: GainNode | null = null;
     sfxGain: GainNode | null = null;
     vizGain: GainNode | null = null;
     analyser: AnalyserNode | null = null;
+
+    readonly music: MusicTrack = new MusicTrack(this);
+    readonly sfx: SfxTrack = new SfxTrack(this);
 
     vizBoostGain = 1.6;
     muted: boolean;
     musicVolume: number;
     sfxVolume: number;
 
-    bgmTracks: string[] = [];
-    failedBgmUrls = new Set<string>();
-    currentBgmIndex = -1;
-    bgmSource: AudioBufferSourceNode | null = null;
-    bgmBufferCache = new Map<string, AudioBuffer>();
-    bgmWanted = true;
-    bgmPlaySeq = 0;
-
-    bufferCache = new Map<string, AudioBuffer>();
-    previewSource: AudioBufferSourceNode | null = null;
-    previewSongId: string | null = null;
-    previewSeq = 0;
-    previewOffset = 0;
-    previewStartedAt = 0;
-    previewActive = false;
+    private buffers = new Map<string, AudioBuffer>();
+    private pendingBuffers = new Map<string, Promise<AudioBuffer>>();
 
     bpmAnalyzer: BpmAnalyzer | null = null;
     bpmAnalyzerInitPromise: Promise<BpmAnalyzer | null> | null = null;
@@ -163,12 +299,25 @@ class AudioEngine {
     lastBeatTime = 0;
     lastBeatUpdateTime = 0;
 
-    constructor(bgmTracks: readonly string[] = BGM_TRACKS) {
+    constructor() {
         const saved = this.loadSettings();
         this.muted = saved.muted;
         this.musicVolume = saved.musicVolume;
         this.sfxVolume = saved.sfxVolume;
-        this.setBgmTracks(bgmTracks);
+    }
+
+    destroy(): void {
+        this.music.stop();
+        this.buffers.clear();
+        this.pendingBuffers.clear();
+
+        try { this.bpmAnalyzer?.stop(); } catch { }
+        this.bpmAnalyzer = null;
+        this.beatListeners.clear();
+
+        const ctx = this.ctx;
+        this.ctx = null;
+        ctx?.close().catch(() => { });
     }
 
     private loadSettings(): { muted: boolean; musicVolume: number; sfxVolume: number } {
@@ -199,6 +348,10 @@ class AudioEngine {
         } catch { }
     }
 
+    get currentTime(): number {
+        return this.ctx?.currentTime ?? 0;
+    }
+
     isMuted(): boolean {
         return this.muted;
     }
@@ -225,40 +378,6 @@ class AudioEngine {
         return this.sfxVolume;
     }
 
-    normalizeBgmUrl(entry: string | null | undefined): string | null {
-        if (!entry) return null;
-        if (/^(\.\/|\.\.\/|\/|https?:\/\/|app:\/\/|file:\/\/)/.test(entry)) {
-            return entry;
-        }
-        const clean = entry.replace(/^\/+/, '');
-        return clean.startsWith(`${BGM_BASE_PATH}/`) ? clean : `${BGM_BASE_PATH}/${clean}`;
-    }
-
-    setBgmTracks(tracks: readonly string[] = []): void {
-        this.failedBgmUrls.clear();
-        this.bgmTracks = Array.from(
-            new Set(
-                (Array.isArray(tracks) ? tracks : [])
-                    .map((t) => this.normalizeBgmUrl(t))
-                    .filter((url): url is string => Boolean(url))
-            )
-        );
-    }
-
-    getAvailableBgmTracks(): string[] {
-        return this.bgmTracks.filter((url) => !this.failedBgmUrls.has(url));
-    }
-
-    pickNextBgmIndex(availableCount: number): number {
-        if (availableCount <= 0) return -1;
-        if (availableCount === 1) return 0;
-        let next = Math.floor(Math.random() * availableCount);
-        if (next === this.currentBgmIndex) {
-            next = (next + 1 + Math.floor(Math.random() * (availableCount - 1))) % availableCount;
-        }
-        return next;
-    }
-
     ensureContext(): AudioContext | null {
         if (!this.ctx) {
             const AudioCtx =
@@ -273,12 +392,6 @@ class AudioEngine {
 
             this.musicGain = this.ctx.createGain();
             this.musicGain.gain.value = this.musicVolume;
-
-            this.bgmGain = this.ctx.createGain();
-            this.bgmGain.gain.value = 0;
-
-            this.previewGain = this.ctx.createGain();
-            this.previewGain.gain.value = 0;
 
             this.sfxGain = this.ctx.createGain();
             this.sfxGain.gain.value = this.sfxVolume;
@@ -295,17 +408,12 @@ class AudioEngine {
             this.beatAnalyser.smoothingTimeConstant = 0;
             this.beatData = new Float32Array(this.beatAnalyser.frequencyBinCount);
 
-            this.bgmGain.connect(this.musicGain);
-            this.previewGain.connect(this.musicGain);
             this.musicGain.connect(this.analyser);
             this.musicGain.connect(this.beatAnalyser);
             this.musicGain.connect(this.vizGain);
             this.musicGain.connect(this.masterGain);
 
-            // SFX routing (isolated from analyser, beatAnalyser, and vizGain)
             this.sfxGain.connect(this.masterGain);
-
-            // Output
             this.masterGain.connect(this.ctx.destination);
 
             void this.initBpmAnalyzer(this.ctx);
@@ -315,6 +423,42 @@ class AudioEngine {
             this.ctx.resume().catch(() => { });
         }
         return this.ctx;
+    }
+
+    unlock(): void {
+        this.ensureContext();
+    }
+
+    async loadBuffer(url: string): Promise<AudioBuffer> {
+        const cached = this.buffers.get(url);
+        if (cached) {
+            this.buffers.delete(url);
+            this.buffers.set(url, cached);
+            return cached;
+        }
+
+        const ctx = this.ensureContext();
+        if (!ctx) throw new Error('AudioContext unavailable');
+
+        let job = this.pendingBuffers.get(url);
+        if (!job) {
+            job = (async () => {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+                this.buffers.set(url, buffer);
+                while (this.buffers.size > MAX_CACHED_BUFFERS) {
+                    const oldest = this.buffers.keys().next().value;
+                    if (oldest === undefined) break;
+                    this.buffers.delete(oldest);
+                }
+                return buffer;
+            })().finally(() => {
+                this.pendingBuffers.delete(url);
+            });
+            this.pendingBuffers.set(url, job);
+        }
+        return job;
     }
 
     async initBpmAnalyzer(ctx: AudioContext): Promise<BpmAnalyzer | null> {
@@ -344,8 +488,7 @@ class AudioEngine {
                 });
 
                 analyzer.on('kick', (kick) => {
-                    const hasMusic = !this.muted && this.musicVolume > 0 && Boolean(this.bgmSource || this.previewActive);
-                    if (!hasMusic) return;
+                    if (!this.hasMusic()) return;
                     const now = performance.now();
                     this.lastKickTime = now;
                     this.libraryKicks++;
@@ -367,6 +510,10 @@ class AudioEngine {
         })();
 
         return this.bpmAnalyzerInitPromise;
+    }
+
+    private hasMusic(): boolean {
+        return !this.muted && this.musicVolume > 0 && this.music.isPlaying;
     }
 
     resetBeatTracking(): void {
@@ -413,292 +560,12 @@ class AudioEngine {
         return { audioCtx: ctx, source: this.vizGain };
     }
 
-    unlock(): void {
-        const ctx = this.ensureContext();
-        if (ctx && this.bgmWanted && !this.bgmSource) {
-            this.startMenuBgm();
-        }
-    }
-
-    destroy(): void {
-        this.bgmWanted = false;
-        this.bgmPlaySeq++;
-        this.previewSeq++;
-        this.previewActive = false;
-
-        this.stopSourceNode(this.bgmSource, this.bgmGain, true);
-        this.stopSourceNode(this.previewSource, this.previewGain, true);
-        this.bgmSource = null;
-        this.previewSource = null;
-
-        try { this.bpmAnalyzer?.stop(); } catch { }
-        this.bpmAnalyzer = null;
-        this.beatListeners.clear();
-
-        const ctx = this.ctx;
-        this.ctx = null;
-        ctx?.close().catch(() => { });
-    }
-
-    stopSourceNode(
-        node: AudioBufferSourceNode | null,
-        gainNode: GainNode | null,
-        immediate = false
-    ): void {
-        if (!node) return;
-        node.onended = null;
-
-        if (immediate || !this.ctx || !gainNode) {
-            try { node.stop(); } catch { }
-            try { node.disconnect(); } catch { }
-            return;
-        }
-
-        const now = this.ctx.currentTime;
-        gainNode.gain.cancelScheduledValues(now);
-        gainNode.gain.setTargetAtTime(0.0001, now, 0.06);
-        setTimeout(() => {
-            try { node.stop(); } catch { }
-            try { node.disconnect(); } catch { }
-        }, 220);
-    }
-
-    async fetchDecodedBuffer(
-        cache: Map<string, AudioBuffer>,
-        key: string,
-        url: string
-    ): Promise<AudioBuffer | null> {
-        const cached = cache.get(key);
-        if (cached) return cached;
-        const ctx = this.ensureContext();
-        if (!ctx) return null;
-
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const arrayBuf = await res.arrayBuffer();
-        const audioBuf = await ctx.decodeAudioData(arrayBuf);
-        cache.set(key, audioBuf);
-        return audioBuf;
-    }
-
-    async playRandomBgmTrack(seq: number = ++this.bgmPlaySeq): Promise<void> {
-        const available = this.getAvailableBgmTracks();
-        if (!this.bgmWanted || available.length === 0) return;
-
-        const ctx = this.ensureContext();
-        const bgmGain = this.bgmGain;
-        if (!ctx || !bgmGain) return;
-
-        const idx = this.pickNextBgmIndex(available.length);
-        if (idx < 0) return;
-        this.currentBgmIndex = idx;
-        const url = available[idx]!;
-
-        try {
-            const buffer = await this.fetchDecodedBuffer(this.bgmBufferCache, url, url);
-            if (seq !== this.bgmPlaySeq || !this.bgmWanted || !buffer) return;
-
-            this.stopSourceNode(this.bgmSource, bgmGain, true);
-            this.bgmSource = null;
-            this.resetBeatTracking();
-
-            const source = ctx.createBufferSource();
-            source.buffer = buffer;
-            source.loop = available.length === 1;
-            source.connect(bgmGain);
-            source.onended = () => {
-                if (!source.loop && seq === this.bgmPlaySeq && this.bgmWanted && !this.previewActive) {
-                    void this.playRandomBgmTrack(this.bgmPlaySeq);
-                }
-            };
-
-            if (!this.previewActive) {
-                const now = ctx.currentTime;
-                bgmGain.gain.cancelScheduledValues(now);
-                bgmGain.gain.setValueAtTime(0.001, now);
-                bgmGain.gain.setTargetAtTime(BGM_ACTIVE_LEVEL, now, 0.25);
-            }
-
-            source.start();
-            this.bgmSource = source;
-        } catch (err) {
-            if (seq === this.bgmPlaySeq && this.bgmWanted) {
-                console.warn('Could not load BGM track:', url, errorMessage(err));
-                this.failedBgmUrls.add(url);
-                if (this.getAvailableBgmTracks().length > 0) {
-                    void this.playRandomBgmTrack(seq);
-                }
-            }
-        }
-    }
-
-    startMenuBgm(): void {
-        this.bgmWanted = true;
-        const ctx = this.ensureContext();
-        if (!ctx) return;
-
-        if (!this.previewActive) {
-            this.setGainTarget(this.bgmGain, BGM_ACTIVE_LEVEL, 0.25);
-        }
-        if (!this.bgmSource) {
-            void this.playRandomBgmTrack(++this.bgmPlaySeq);
-        }
-    }
-
-    fadeBgmTo(level: number, tc = 0.2): void {
-        this.setGainTarget(this.bgmGain, level, tc);
-    }
-
-    stopMenuBgm(immediate = false): void {
-        this.bgmWanted = false;
-        this.bgmPlaySeq++;
-        this.stopSourceNode(this.bgmSource, this.bgmGain, immediate);
-        this.bgmSource = null;
-        this.resetBeatTracking();
-
-        if (this.ctx && this.bgmGain) {
-            const now = this.ctx.currentTime;
-            this.bgmGain.gain.cancelScheduledValues(now);
-            if (immediate) this.bgmGain.gain.setValueAtTime(0, now);
-            else this.bgmGain.gain.setTargetAtTime(0, now, 0.08);
-        }
-    }
-
-    getPreviewPosition(): number | null {
-        if (!this.previewActive || !this.ctx) return null;
-        return this.previewOffset + Math.max(0, this.ctx.currentTime - this.previewStartedAt);
-    }
-
-    async playSongPreview(song: Song | null | undefined): Promise<void> {
-        if (!song?.audio) {
-            this.stopSongPreview({ restoreBgm: true });
-            return;
-        }
-        if (this.previewActive && this.previewSongId === song.id && this.previewSource) {
-            return;
-        }
-
-        const seq = ++this.previewSeq;
-        const ctx = this.ensureContext();
-        const previewGain = this.previewGain;
-        if (!ctx || !previewGain) return;
-
-        const srcUrl = `songs/${song.id}/${song.audio}`;
-        const startSec = Number.isFinite(Number(song.previewStart)) ? Number(song.previewStart) : 25;
-        const durSec = Number.isFinite(Number(song.previewDuration)) ? Number(song.previewDuration) : 24;
-
-        this.fadeBgmTo(0, 0.18);
-        this.stopSourceNode(this.previewSource, previewGain, true);
-        this.previewSource = null;
-        this.previewSongId = song.id;
-        this.previewActive = true;
-        this.resetBeatTracking();
-
-        try {
-            const buffer = await this.fetchDecodedBuffer(this.bufferCache, song.id, srcUrl);
-            if (seq !== this.previewSeq || !this.previewActive || !buffer) return;
-
-            const safeStart = Math.min(startSec, Math.max(0, buffer.duration - 6));
-            const safeEnd = Math.min(buffer.duration - 0.1, safeStart + Math.max(6, durSec));
-
-            const node = ctx.createBufferSource();
-            node.buffer = buffer;
-            node.loop = true;
-            node.loopStart = safeStart;
-            node.loopEnd = safeEnd;
-            node.connect(previewGain);
-
-            const now = ctx.currentTime;
-            previewGain.gain.cancelScheduledValues(now);
-            previewGain.gain.setValueAtTime(0.001, now);
-            previewGain.gain.linearRampToValueAtTime(PREVIEW_ACTIVE_LEVEL, now + 0.45);
-
-            node.start(now, safeStart);
-            this.previewSource = node;
-            this.previewOffset = safeStart;
-            this.previewStartedAt = now;
-        } catch (err) {
-            if (seq === this.previewSeq) {
-                console.warn('Could not play song preview:', errorMessage(err));
-                this.stopSongPreview({ restoreBgm: true });
-            }
-        }
-    }
-
-    stopSongPreview({
-        restoreBgm = false,
-        immediate = false,
-    }: { restoreBgm?: boolean; immediate?: boolean } = {}): void {
-        this.previewSeq++;
-        this.previewActive = false;
-        this.previewSongId = null;
-        this.stopSourceNode(this.previewSource, this.previewGain, immediate);
-        this.previewSource = null;
-        this.resetBeatTracking();
-
-        if (restoreBgm && this.bgmWanted) {
-            if (!this.bgmSource) this.startMenuBgm();
-            else this.fadeBgmTo(BGM_ACTIVE_LEVEL, 0.28);
-        }
-    }
-
-    suspendForGameplay(): void {
-        this.stopSongPreview({ restoreBgm: false, immediate: true });
-        this.fadeBgmTo(0, 0.06);
-    }
-
-    resumeAfterGameplay(screenName: string, currentSong?: Song | null): void {
-        this.bgmWanted = true;
-        if (screenName === 'songs' && currentSong) {
-            void this.playSongPreview(currentSong);
-        } else {
-            this.startMenuBgm();
-        }
-    }
-
     playSfx(kind: SfxName = 'tick'): void {
-        const spec: SfxSpec | undefined = SFX_CONFIG[kind];
-        if (!spec) return;
-
-        try {
-            const ctx = this.ensureContext();
-            const sfxGain = this.sfxGain;
-            if (!ctx || !sfxGain || this.muted || this.sfxVolume <= 0) return;
-            const now = ctx.currentTime;
-
-            for (const note of spec.notes) {
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                const t0 = now + note.delay;
-
-                osc.type = spec.type;
-                osc.frequency.setValueAtTime(note.f, t0);
-                if (note.to) {
-                    osc.frequency.exponentialRampToValueAtTime(note.to, t0 + note.dur * 0.85);
-                }
-
-                gain.gain.setValueAtTime(0.001, t0);
-                gain.gain.linearRampToValueAtTime(note.peak, t0 + 0.01);
-                gain.gain.exponentialRampToValueAtTime(0.0008, t0 + note.dur);
-
-                if (spec.lowpass) {
-                    const lp = ctx.createBiquadFilter();
-                    lp.type = 'lowpass';
-                    lp.frequency.setValueAtTime(spec.lowpass, t0);
-                    osc.connect(lp).connect(gain).connect(sfxGain);
-                } else {
-                    osc.connect(gain).connect(sfxGain);
-                }
-
-                osc.start(t0);
-                osc.stop(t0 + note.dur + 0.02);
-            }
-        } catch { }
+        this.sfx.play(kind);
     }
 
     getSpectrum(outArray: Uint8Array<ArrayBuffer>): boolean {
-        const hasMusic = Boolean(this.bgmSource || this.previewActive);
-        if (!this.analyser || this.muted || this.musicVolume <= 0 || !hasMusic) {
+        if (!this.analyser || !this.hasMusic()) {
             outArray.fill(0);
             return false;
         }
@@ -731,11 +598,10 @@ class AudioEngine {
     }
 
     detectBeat(now: number, dt: number): void {
-        const hasMusic = !this.muted && this.musicVolume > 0 && Boolean(this.bgmSource || this.previewActive);
         const ctx = this.ctx;
         const analyser = this.beatAnalyser;
         const data = this.beatData;
-        if (!ctx || !analyser || !data || !hasMusic) {
+        if (!ctx || !analyser || !data || !this.hasMusic()) {
             this.beatAvg = null;
             return;
         }
@@ -803,5 +669,5 @@ class AudioEngine {
     }
 }
 
-export type { AudioEngine };
-export const audioEngine = new AudioEngine(BGM_TRACKS);
+export type { AudioEngine, MusicTrack, SfxTrack };
+export const audioEngine = new AudioEngine();

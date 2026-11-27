@@ -85,8 +85,6 @@
             )
             scale(calc(1 + var(--beat-strong, 0) * 0.025));
         filter: brightness(calc(1 + var(--beat-strong, 0) * 0.12));
-        box-shadow: 0 10px calc(34px + var(--beat-strong, 0) * 40px)
-            var(--viz-glow, rgba(0, 0, 0, 0.35));
     }
 
     .track-row:focus-visible {

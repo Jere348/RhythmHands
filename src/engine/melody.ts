@@ -94,6 +94,46 @@ export const MELODY_POINTS: Readonly<Record<'orb' | 'tick', Record<PitchRating, 
   tick: { perfect: 120, great: 80, good: 40 },
 };
 
+export interface MelodySongInfo extends MelodySongMeta {
+  id: string;
+  title?: string;
+  artist?: string;
+  audio?: string | null;
+}
+
+export interface MelodyAudioVizHandle {
+  getBars: () => Array<{ value?: readonly (number | undefined)[] }>;
+  destroy: () => void;
+  style?: {
+    colorLow?: string;
+    colorMid?: string;
+    colorHigh?: string;
+    alpha?: number;
+    heightFrac?: number;
+  };
+}
+
+export interface MelodyRunState {
+  mode: 'melody';
+  song: MelodySongInfo;
+  diff: string;
+  speed: number;
+  score: number;
+  combo: number;
+  health: number;
+  end: number;
+  noAudio: boolean;
+  melodyItems?: MelodyItem[];
+  audioViz?: MelodyAudioVizHandle | null;
+}
+
+export interface MelodyCursorFinger {
+  active: boolean;
+  pitch: number;
+  tip?: { x: number; y: number };
+  lm?: ReadonlyArray<{ x: number; y: number; z?: number }>;
+}
+
 const clamp = (v: number, min: number, max: number): number => Math.max(min, Math.min(max, v));
 
 export function sampleRibbonPitch(points: readonly RibbonPoint[], t: number): number {

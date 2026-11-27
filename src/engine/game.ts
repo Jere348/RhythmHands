@@ -10,12 +10,19 @@ import {
   type MelodyChartInput,
   type MelodyItem,
   type MelodySongMeta,
+  type MelodyCursorFinger,
+  type MelodyRunState,
+  type MelodySongInfo
 } from './melody.ts';
-import { type MelodyCursorFinger, type MelodyRunState, type MelodySongInfo } from './melody-render.ts';
 import type { StageApi } from './stage-api.ts';
 import { isPhoneCameraSupported, probePhoneCamera } from './phone-stream.ts';
 import { createHeadlessAnalyzer } from './visualizer.ts';
-import { GAMEPLAY_STYLE, gameplayViz, palette } from '../theme/vis.ts';
+import { audioEngine } from './audio.ts';
+import { GAMEPLAY_STYLE, gameplayViz, palette, VIZ_AUDIO_GAIN } from '../theme/vis.ts';
+
+//?========================================================================================================================================
+//? TYPES
+//?========================================================================================================================================
 
 export type CameraStatusState = 'loading' | 'ready' | 'error';
 
@@ -58,7 +65,6 @@ export interface GameResult {
 
 interface ActiveRun extends MelodyRunState {
   melodyItems: MelodyItem[];
-  src: AudioBufferSourceNode | null;
   startAt: number;
   spb: number;
   nextTick: number;
@@ -71,11 +77,19 @@ interface ActiveRun extends MelodyRunState {
   resolve: (result: GameResult) => void;
 }
 
+//?========================================================================================================================================
+//? UTILS
+//?========================================================================================================================================
+
 const getJSON = async <T>(url: string): Promise<T> => {
   const res = await fetch(url, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json() as Promise<T>;
 };
+
+//?========================================================================================================================================
+//? CONSTANTS
+//?========================================================================================================================================
 
 const LEAD = 3;
 const MELODY_PRESET_KEYS: Record<string, readonly [HandSide, number]> = {
@@ -112,6 +126,10 @@ const setStatus = (state: CameraStatusState, message: string, stats: CameraStats
   camStatus = { state, message, stats };
   statusCbs.forEach((cb) => cb(camStatus));
 };
+
+//?========================================================================================================================================
+//? CAMERA AND TRACKING
+//?========================================================================================================================================
 
 export function onCameraStatus(cb: (status: CameraStatus) => void): () => void {
   statusCbs.add(cb);
@@ -206,6 +224,10 @@ export function getCameraStats(): CameraStats | null {
   return hands?.getStats() ?? null;
 }
 
+//?========================================================================================================================================
+//? LEVEL LIST
+//?========================================================================================================================================
+
 export async function listSongs(): Promise<SongEntry[]> {
   const ids = await getJSON<string[]>('songs/index.json');
   const out: SongEntry[] = [];
@@ -220,6 +242,10 @@ export async function listSongs(): Promise<SongEntry[]> {
   }
   return out;
 }
+
+//?========================================================================================================================================
+//? GAME LIFETIME
+//?========================================================================================================================================
 
 export async function startGame(opts: StartGameOptions): Promise<GameResult> {
   if (run || starting) throw new Error('Ya hay una partida en curso');
@@ -243,7 +269,8 @@ async function launch({ songId, diff, speed = 1, latency = 60, sens = 1.2 }: Sta
   const song: SongEntry = { id: songId, ...songMeta };
   const melodySong: MelodySongMeta = { bpm: song.bpm, offset: song.offset };
 
-  actx ||= new AudioContext();
+  actx = audioEngine.ensureContext();
+  if (!actx) throw new Error('Audio no disponible');
   await actx.resume();
 
   const melodyFile = song.melodyCharts?.[diff];
@@ -260,37 +287,35 @@ async function launch({ songId, diff, speed = 1, latency = 60, sens = 1.2 }: Sta
   let buffer: AudioBuffer | null = null;
   if (song.audio) {
     try {
-      const r = await fetch(`songs/${songId}/${song.audio}`);
-      if (!r.ok) throw new Error(String(r.status));
-
-      buffer = await actx.decodeAudioData(await r.arrayBuffer());
+      buffer = await audioEngine.loadBuffer(`songs/${songId}/${song.audio}`);
     } catch (e) {
       console.warn('Sin audio, se usa metrónomo:', e);
     }
   }
 
   const startAt = actx.currentTime + LEAD;
-  let src: AudioBufferSourceNode | null = null;
   let audioViz: ActiveRun['audioViz'] = null;
 
   if (buffer) {
-    src = actx.createBufferSource();
-    src.buffer = buffer;
-    src.connect(actx.destination);
-    const analyzer = createHeadlessAnalyzer({ audioCtx: actx, source: src }, gameplayViz);
+    const binding = audioEngine.getVisualizerSource();
 
-    audioViz = {
-      getBars: analyzer.getBars,
-      destroy: analyzer.destroy,
-      style: {
-        colorLow: palette.low,
-        colorMid: palette.mid,
-        colorHigh: palette.high,
-        alpha: GAMEPLAY_STYLE.alpha,
-        heightFrac: GAMEPLAY_STYLE.heightFrac,
-      },
-    };
-    src.start(startAt);
+    if (binding) {
+      audioEngine.setVisualizerGain(VIZ_AUDIO_GAIN);
+      const analyzer = createHeadlessAnalyzer(binding, { ...gameplayViz, inputGain: 1 });
+      audioViz = {
+        getBars: analyzer.getBars,
+        destroy: analyzer.destroy,
+        style: {
+          colorLow: palette.low,
+          colorMid: palette.mid,
+          colorHigh: palette.high,
+          alpha: GAMEPLAY_STYLE.alpha,
+          heightFrac: GAMEPLAY_STYLE.heightFrac,
+        },
+      };
+    }
+
+    audioEngine.music.play({ buffer, startAt });
   }
 
   return new Promise<GameResult>((resolve) => {
@@ -299,7 +324,6 @@ async function launch({ songId, diff, speed = 1, latency = 60, sens = 1.2 }: Sta
       song,
       diff,
       melodyItems,
-      src,
       audioViz,
       startAt,
       spb: 60 / song.bpm,
@@ -334,7 +358,7 @@ function stopGame(quit: boolean): void {
 
   const current = run;
   try { (current.audioViz as { destroy?: () => void } | null)?.destroy?.(); } catch { }
-  try { current.src?.stop(); } catch { }
+  audioEngine.music.stop();
 
   const c = current.counts;
   const judged = c.perfect + c.great + c.good + c.miss || 1;
@@ -361,6 +385,10 @@ function stopGame(quit: boolean): void {
   stage?.stop();
   current.resolve(result);
 }
+
+//?========================================================================================================================================
+//? GAME SESSION
+//?========================================================================================================================================
 
 addEventListener('keydown', (e: KeyboardEvent) => {
   if (!run) return;
@@ -415,14 +443,7 @@ function updateMetronome(now: number): void {
     const t = run.startAt + off + run.nextTick * run.spb;
 
     if (t > actx.currentTime) {
-      const o = actx.createOscillator();
-      const gn = actx.createGain();
-      o.frequency.value = run.nextTick % 4 ? 880 : 1320;
-      gn.gain.setValueAtTime(0.15, t);
-      gn.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-      o.connect(gn).connect(actx.destination);
-      o.start(t);
-      o.stop(t + 0.06);
+      audioEngine.sfx.play(run.nextTick % 4 ? 'click' : 'clickAccent', t);
     }
 
     run.nextTick++;

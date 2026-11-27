@@ -17,6 +17,7 @@ import {
 import type { CameraConfig, TargetFpsOption } from '../engine/hands.ts';
 import type { PhoneCameraProbeResult } from '../engine/phone-stream.ts';
 import { audioEngine, type SfxName } from '../engine/audio.ts';
+import { jukebox } from '../engine/jukebox.ts';
 
 const STORAGE_SETTINGS = 'rh-settings';
 const STORAGE_BEST = 'rh-best';
@@ -248,6 +249,7 @@ class AppStore {
     void this.initSongs();
     void configureCamera({ ...this.settings.camera });
     audioEngine.unlock();
+    jukebox.startMenu();
     this.audioMuted = audioEngine.isMuted();
   }
 
@@ -268,19 +270,11 @@ class AppStore {
   unlockAudio(): void {
     audioEngine.unlock();
     if (this.screen === 'songs' && this.currentSong && !this.isGameRunning) {
-      void audioEngine.playSongPreview(this.currentSong);
+      void jukebox.playSnippet(this.currentSong);
+    } else {
+      jukebox.startMenu();
     }
     this.audioMuted = audioEngine.isMuted();
-  }
-
-  toggleAudio(): void {
-    audioEngine.toggleMute();
-    this.audioMuted = audioEngine.isMuted();
-    if (!this.audioMuted) {
-      if (this.screen === 'songs' && this.currentSong) void audioEngine.playSongPreview(this.currentSong);
-      else audioEngine.startMenuBgm();
-      audioEngine.playSfx('switch');
-    }
   }
 
   showScreen(name: ScreenName, sound: SfxName | '' | null = 'confirm'): void {
@@ -293,7 +287,7 @@ class AppStore {
 
     if (prev === 'songs' && name !== 'songs') {
       if (this.#previewTimer) clearTimeout(this.#previewTimer);
-      audioEngine.stopSongPreview({ restoreBgm: true });
+      jukebox.stopSnippet({ restoreMenu: true });
     }
 
     if (name === 'songs' && this.currentSong) {
@@ -327,7 +321,7 @@ class AppStore {
     if (this.screen !== 'songs' || !song) return;
     this.#previewTimer = setTimeout(() => {
       if (this.screen === 'songs' && !this.isGameRunning) {
-        void audioEngine.playSongPreview(song);
+        void jukebox.playSnippet(song);
         this.audioMuted = audioEngine.isMuted();
       }
     }, 110);
@@ -346,7 +340,7 @@ class AppStore {
     }
 
     if (playTick) audioEngine.playSfx('tick');
-    if (changed || !audioEngine.previewActive) {
+    if (changed || !jukebox.snippetActive) {
       this.scheduleSongPreview(song);
     }
   }
@@ -371,7 +365,7 @@ class AppStore {
     const song = this.currentSong;
 
     audioEngine.playSfx("confirm");
-    audioEngine.suspendForGameplay();
+    jukebox.suspend();
 
     this.launchFromRect = this.coverRectProvider?.() ?? null;
     this.launchPhase = "intro";
@@ -397,7 +391,7 @@ class AppStore {
 
     if (!result || result.quit) {
       this.showScreen('songs', 'back');
-      audioEngine.resumeAfterGameplay('songs', song);
+      jukebox.resume('songs', song);
       return;
     }
 
@@ -415,7 +409,7 @@ class AppStore {
 
     this.lastResult = { result, song, isNewRecord };
     this.showScreen('results', isNewRecord ? 'fanfare' : 'confirm');
-    audioEngine.resumeAfterGameplay('results', null);
+    jukebox.resume('results', null);
   }
 
   setCalibration(field: CalibrationField, rawValue: unknown): void {
