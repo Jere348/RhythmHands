@@ -13,7 +13,7 @@
   --surface-card: rgba(16, 20, 29, 0.52);
   --surface-input: rgba(10, 12, 18, 0.85);
   --surface-hover: rgba(28, 34, 48, 0.78);
-  --surface-subtle: rgba(255, 255, 255, 0.05);
+  --surface-subtle: rgba(255, 255, 255, 0.1);
   --surface-dark: #0d1018;
   --surface-overlay: rgba(7, 9, 13, 0.94);
 
@@ -51,8 +51,8 @@
 
   /* ---- 2. Typography ---- */
   --font-display: 'Bahnschrift', 'DIN Condensed', 'Liberation Sans Narrow', 'Arial Narrow', system-ui, sans-serif;
-  --font-sans: 'Segoe UI', 'Liberation Sans', 'Ubuntu', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
+  --font-sans: 'Bahnschrift', 'DIN Condensed', 'Liberation Sans Narrow', 'Arial Narrow', system-ui, sans-serif;
+  --font-mono: 'Bahnschrift', 'DIN Condensed', 'Liberation Sans Narrow', 'Arial Narrow', system-ui, sans-serif;
 
   --brand-size: 1.18rem;
   --screen-title-size: clamp(1.6rem, 2.6vw, 2.2rem);
@@ -99,13 +99,13 @@
   --grid-gap-howto: 22px;
 
   /* ---- 5. Radii ---- */
-  --radius-xs: 5px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-  --radius-2xl: 20px;
-  --radius-pill: 999px;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-pill: 0px;
 
   /* ---- 6. Buttons & Sliders ---- */
   --btn-start-bg: linear-gradient(90deg, rgba(36, 224, 255, 0.18), rgba(255, 46, 85, 0.22));
@@ -273,7 +273,7 @@ select:focus-visible,
 
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.16);
-  border-radius: 4px;
+  border-radius: 0px;
 }
 
 .screen {

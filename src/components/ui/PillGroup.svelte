@@ -108,7 +108,7 @@
   .diff-pips i {
     width: 6px;
     height: 6px;
-    border-radius: 50%;
+    border-radius: 0px;
     background: rgba(255, 255, 255, 0.18);
   }
 

@@ -67,6 +67,7 @@
     averageHex: "#7730f2",
     accentHex: "#7ce89a",
     glowRgba: "rgba(124, 232, 154, 0.3)",
+    prominentHex: "#fff",
   });
 
   let heroImgEl = $state<HTMLImageElement | null>(null);
@@ -97,6 +98,7 @@
       averageHex: "#555555",
       accentHex: "#b8b8b8",
       glowRgba: "rgba(0, 0, 0, 0.25)",
+      prominentHex: "#fff",
     };
   }
 
@@ -299,7 +301,8 @@
       idleGain={1}
       selectedBoost={1}
       alpha={0.6}
-      color={palette.accentHex}
+      color={palette.prominentHex}
+      glow={true}
     />
   </div>
 
@@ -322,6 +325,10 @@
       onback={() => app.showScreen?.("main", "back")}
     />
   </div>
+
+  <div class="edge-blur edge-blur-top" aria-hidden="true"></div>
+  <div class="edge-blur edge-blur-bottom" aria-hidden="true"></div>
+
   <div class="songs-layout" onwheel={handleWheel}>
     <div
       bind:this={listEl}
@@ -375,7 +382,7 @@
   .cover-backdrop {
     position: fixed;
     inset: 0;
-    z-index: -1;
+    z-index: -2;
     overflow: hidden;
     pointer-events: none;
   }
@@ -389,7 +396,63 @@
 
   .header-layer {
     position: relative;
+    z-index: 4;
+  }
+
+  .edge-blur {
+    position: fixed;
+    left: 0;
+    right: 0;
     z-index: 3;
+    pointer-events: none;
+    backdrop-filter: blur(14px) saturate(1.2);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  }
+
+  .edge-blur-top {
+    top: 0;
+    height: 140px;
+    background: linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.72) 0%,
+      rgba(0, 0, 0, 0.34) 55%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    mask-image: linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.65) 55%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.65) 55%,
+      rgba(0, 0, 0, 0) 100%
+    );
+  }
+
+  .edge-blur-bottom {
+    bottom: 0;
+    height: 140px;
+    background: linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.72) 0%,
+      rgba(0, 0, 0, 0.34) 55%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    mask-image: linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.65) 55%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.65) 55%,
+      rgba(0, 0, 0, 0) 100%
+    );
   }
 
   .songs-layout {
@@ -403,13 +466,10 @@
   .cover-backdrop-scrim {
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      0deg,
-      rgba(0, 0, 0, 1) 0%,
-      rgba(0, 0, 0, 0) 10%,
-      rgba(255, 255, 255, 0) 50%,
-      rgba(0, 0, 0, 0) 90%,
-      rgba(0, 0, 0, 1) 100%
+    background: radial-gradient(
+      circle at 50% 50%,
+      rgba(0, 0, 0, 0.08) 0%,
+      rgba(0, 0, 0, 0.52) 100%
     );
   }
 
@@ -487,7 +547,8 @@
 
   .track-stack,
   .header-layer,
-  .cover-ring {
+  .cover-ring,
+  .edge-blur {
     transition:
       opacity 420ms ease,
       transform 520ms var(--ease-spring);
@@ -499,7 +560,8 @@
   }
 
   .launching .header-layer,
-  .launching .cover-ring {
+  .launching .cover-ring,
+  .launching .edge-blur {
     opacity: 0;
     pointer-events: none;
   }

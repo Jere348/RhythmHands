@@ -1,9 +1,6 @@
 <script lang="ts">
-    import {
-        diffLabel,
-        diffLevel,
-        type BestRecord,
-    } from "../../stores/app.svelte.ts";
+    import type { BestRecord } from "../../stores/app.svelte.ts";
+    import DifficultyBadge from "./DifficultyBadge.svelte";
 
     interface Props {
         title: string;
@@ -39,9 +36,7 @@
         <span class="track-title">{title}</span>
         <span class="track-artist">{artist || "—"}</span>
         <span class="track-meta-row">
-            <span class="diff-badge" data-level={diffLevel(difficulty)}>
-                {diffLabel(difficulty)}
-            </span>
+            <DifficultyBadge {difficulty} />
             <span class="track-bpm">{songBPM || 120} BPM</span>
             <span class="track-record" class:is-empty={!bestRecord}>
                 {#if bestRecord}
@@ -141,25 +136,6 @@
         margin-top: 4px;
     }
 
-    .diff-badge {
-        padding: 1px 8px;
-        border-radius: 2px;
-        font-size: 0.82rem;
-        font-weight: 600;
-        line-height: 1.3;
-        color: #111111;
-        background: var(--gold);
-    }
-
-    .diff-badge[data-level="1"] {
-        background: var(--emerald);
-    }
-
-    .diff-badge[data-level="3"] {
-        background: var(--crimson);
-        color: #ffffff;
-    }
-
     .track-bpm {
         font-size: 0.85rem;
         color: #222222;
@@ -185,7 +161,7 @@
     .rank-badge {
         min-width: 22px;
         padding: 0 6px;
-        border-radius: 2px;
+        border-radius: 0px;
         text-align: center;
         font-family: var(--font-display);
         font-size: 0.9rem;

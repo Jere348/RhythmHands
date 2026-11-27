@@ -21,6 +21,11 @@
     barReachScale = 1.7,
     selectedBoost = 1.35,
 
+    // Glow toggle
+    glow = false,
+    glowColor = undefined as string | undefined,
+    glowBlur = 12,
+
     color = palette.radial,
     beat = undefined as number | undefined,
     beatStrong = undefined as number | undefined,
@@ -55,7 +60,8 @@
       baseMaxBlocks,
       Math.ceil(baseMaxBlocks * maxReachScale),
     );
-    const extent = inner + maxBlocks * step + block + 32;
+    const pad = glow ? Math.max(32, glowBlur * 2 + 16) : 32;
+    const extent = inner + maxBlocks * step + block + pad;
     const size = Math.ceil(centered ? extent * 2 : extent);
 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -85,6 +91,14 @@
 
       const dTheta = arc / n;
       ctx.fillStyle = color;
+
+      if (glow) {
+        ctx.shadowColor = glowColor ?? color;
+        ctx.shadowBlur = glowBlur;
+      } else {
+        ctx.shadowBlur = 0;
+        ctx.shadowColor = "transparent";
+      }
 
       for (let j = 0; j < n; j++) {
         const b = bars[j];

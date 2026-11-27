@@ -170,7 +170,9 @@
 ></video>
 
 <BentoGridBackground
-  visible={!app.isGameRunning && app.screen !== "songs"}
+  visible={!app.isGameRunning &&
+    app.screen !== "songs" &&
+    app.screen !== "results"}
   accent="#7730f2"
   {point}
   baseAlpha={0.001}

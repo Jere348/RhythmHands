@@ -25,16 +25,18 @@
   type MenuItem = { action: string; title: string; icon: IconName };
 
   const baseItems: MenuItem[] = [
-    { action: "goto-songs", title: "JUGAR", icon: "play" },
-    { action: "goto-settings", title: "AJUSTES", icon: "sliders" },
-    { action: "quit-app", title: "SALIR", icon: "power" },
+    { action: "goto-songs", title: "Música", icon: "play" },
+    { action: "goto-settings", title: "Ajustes", icon: "sliders" },
+    { action: "quit-app", title: "Salir", icon: "power" },
   ];
+
+  const angleOffset = -8;
+  const angleStepExtra = 4;
 
   const items = baseItems.map((item, i) => ({
     ...item,
-    angle: angleTop - i * angleStep,
+    angle: angleTop + angleOffset - i * (angleStep + angleStepExtra),
   }));
-
   const focusAngle = $derived(items[focusIdx]?.angle ?? angleTop);
 
   $effect(() => {
@@ -223,7 +225,7 @@
     display: inline-flex;
     align-items: center;
     padding: 6px 18px 6px 14px;
-    border-radius: 10px;
+    border-radius: 0px;
     transform-origin: 0 50%;
     transform: translateY(calc(var(--beat) * -1px))
       scale(calc(1 + var(--beat) * 0.005));

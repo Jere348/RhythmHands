@@ -8,7 +8,7 @@
 <section id="screen-settings" class="screen" aria-label="Ajustes">
   <div class="settings-stage">
     <ScreenHeader
-      title="AJUSTES"
+      title="Ajustes"
       onback={() => app.showScreen("main", "back")}
     />
 

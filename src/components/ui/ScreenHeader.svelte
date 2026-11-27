@@ -14,11 +14,16 @@
     display: flex;
     align-items: center;
     gap: 20px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-    background-color: black;
     padding: 20px;
     padding-inline: 30px;
     width: 100%;
+    background: linear-gradient(
+      in oklab 180deg,
+      rgb(0 0 0 / 100%) 0%,
+      color-mix(in oklab, black 65%, transparent) 30%,
+      color-mix(in oklab, black 25%, transparent) 62%,
+      rgb(0 0 0 / 0%) 100%
+    );
   }
 
   .screen-title {
@@ -26,6 +31,5 @@
     font-family: var(--font-display);
     font-size: var(--screen-title-size);
     font-weight: 800;
-    text-transform: uppercase;
   }
 </style>

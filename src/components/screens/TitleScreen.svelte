@@ -45,7 +45,7 @@
         onstart();
       }}
     >
-      JUGAR
+      Jugar
     </Button>
   </div>
 </section>

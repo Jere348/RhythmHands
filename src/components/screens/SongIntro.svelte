@@ -146,7 +146,6 @@
         display: grid;
         place-items: center;
         overflow: hidden;
-        border-radius: var(--radius-lg);
         background: var(--surface-dark);
         box-shadow:
             0 30px 80px rgba(0, 0, 0, 0.7),

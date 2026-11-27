@@ -240,7 +240,6 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(0, 0, 0, 0.35);
         backdrop-filter: blur(4px);
         pointer-events: none;
     }

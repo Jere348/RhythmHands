@@ -59,7 +59,7 @@
       variant="secondary"
       onclick={() => app.resetSettings()}
     >
-      RESTAURAR
+      Restaurar
     </Button>
   </div>
 </div>
