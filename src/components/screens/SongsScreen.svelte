@@ -27,6 +27,42 @@
   let selectedIdx = $derived(app.selectedSongIdx ?? 0);
   let activeSong = $derived(songs[selectedIdx] ?? null);
 
+  const FAST_SCROLL_THRESHOLD_MS = 160;
+  const COVER_DEBOUNCE_MS = 140;
+
+  // svelte-ignore state_referenced_locally
+  let coverSong = $state<SongEntry | null>(activeSong);
+  let lastSelectTime = 0;
+  let slowSteps = 0;
+
+  $effect(() => {
+    const nextSong = activeSong;
+    bgCoverFailed = false;
+
+    const now = performance.now();
+    const delta = lastSelectTime === 0 ? Infinity : now - lastSelectTime;
+    lastSelectTime = now;
+
+    if (delta > FAST_SCROLL_THRESHOLD_MS) {
+      slowSteps += 1;
+      if (slowSteps >= 2) {
+        coverSong = nextSong;
+        return;
+      }
+    } else {
+      slowSteps = 0;
+    }
+
+    const timer = window.setTimeout(() => {
+      slowSteps = 2;
+      coverSong = nextSong;
+    }, COVER_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  });
+
   let palette = $state<CoverPalette>({
     averageHex: "#7730f2",
     accentHex: "#7ce89a",
@@ -226,10 +262,10 @@
   style="--row-h: {ROW_H}px; --viz-accent: {palette.accentHex}; --viz-avg: {palette.averageHex}; --viz-glow: {palette.glowRgba};"
 >
   <div class="cover-backdrop" aria-hidden="true">
-    {#if activeSong?.cover && !bgCoverFailed}
+    {#if coverSong?.cover && !bgCoverFailed}
       <img
         bind:this={heroImgEl}
-        src={getCoverUrl(activeSong)}
+        src={getCoverUrl(coverSong)}
         alt=""
         class="cover-backdrop-img"
         onload={handleCoverLoad}
@@ -267,15 +303,15 @@
     />
   </div>
 
-  {#if activeSong?.cover && !bgCoverFailed}
+  {#if coverSong?.cover && !bgCoverFailed}
     <div
       bind:this={coverEl}
       class="cover-art"
       aria-hidden="true"
       style="--cover-x: {COVER_POINT.x}; --cover-y: {COVER_POINT.y};"
     >
-      {#key activeSong.id}
-        <img src={getCoverUrl(activeSong)} alt="" />
+      {#key coverSong.id}
+        <img src={getCoverUrl(coverSong)} alt="" />
       {/key}
     </div>
   {/if}

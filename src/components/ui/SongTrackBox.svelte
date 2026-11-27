@@ -43,19 +43,23 @@
                 {diffLabel(difficulty)}
             </span>
             <span class="track-bpm">{songBPM || 120} BPM</span>
-            {#if bestRecord}
-                <span class="track-record">
+            <span class="track-record" class:is-empty={!bestRecord}>
+                {#if bestRecord}
                     <span class="rank-badge" data-rank={bestRecord.rank}>
                         {bestRecord.rank}
                     </span>
                     <span class="record-score">
                         {bestRecord.score.toLocaleString("es-ES")}
                     </span>
-                    <span class="record-acc"
-                        >{bestRecord.accuracy.toFixed(1)}%</span
-                    >
-                </span>
-            {/if}
+                    <span class="record-acc">
+                        {bestRecord.accuracy.toFixed(1)}%
+                    </span>
+                {:else}
+                    <span class="rank-badge" data-rank="none">—</span>
+                    <span class="record-score">—</span>
+                    <span class="record-acc">0.0%</span>
+                {/if}
+            </span>
         </span>
     </span>
 </button>
@@ -167,6 +171,15 @@
         align-items: center;
         gap: 8px;
         font-variant-numeric: tabular-nums;
+    }
+
+    .track-record.is-empty {
+        opacity: 0.55;
+    }
+
+    .rank-badge[data-rank="none"] {
+        background: rgba(0, 0, 0, 0.14);
+        color: #222222;
     }
 
     .rank-badge {
