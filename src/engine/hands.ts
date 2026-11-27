@@ -1,23 +1,15 @@
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import { FingerTracker, type FingersState, type HandSide, type Landmark, type RawHandInput } from './fingers.ts';
-import { PhoneCameraStream } from './phone-stream.ts';
 
-export type CameraSourceType = 'webcam' | 'phone';
 export type TargetFpsOption = 'max' | 240 | 120 | 60 | 30 | number;
 
 export interface CameraConfig {
-  source: CameraSourceType;
   deviceId: string;
-  phoneCameraId: string;
-  phoneFacing: 'front' | 'back' | string;
-  phoneTorch: boolean;
   targetFps: TargetFpsOption;
-  rotation: number;
   mirror: boolean;
 }
 
 export interface CameraStats {
-  source: CameraSourceType;
   deviceLabel: string;
   width: number;
   height: number;
@@ -26,8 +18,6 @@ export interface CameraStats {
   ms: number;
   cameraFps: number | null;
   requestedFps: number | null;
-  highSpeed: boolean;
-  torch: boolean;
   exposureMs: number | null;
 }
 
@@ -59,13 +49,8 @@ const BASE_VIDEO_SIZE: MediaTrackConstraints = {
 const ROI_SIZE = 256;
 
 export const DEFAULT_CAMERA_CONFIG: Readonly<CameraConfig> = {
-  source: 'webcam',
   deviceId: '',
-  phoneCameraId: 'auto',
-  phoneFacing: 'front',
-  phoneTorch: true,
   targetFps: 'max',
-  rotation: 0,
   mirror: true,
 };
 
@@ -146,7 +131,6 @@ export class Hands {
   mirror = true;
   ready = false;
   stats: CameraStats = {
-    source: 'webcam',
     deviceLabel: '',
     width: 0,
     height: 0,
@@ -155,8 +139,6 @@ export class Hands {
     ms: 0,
     cameraFps: null,
     requestedFps: null,
-    highSpeed: false,
-    torch: false,
     exposureMs: null,
   };
 
@@ -175,7 +157,6 @@ export class Hands {
   private lastVideoTime = -1;
   private lastLog = 0;
   private modelPromise: Promise<void> | null = null;
-  private phoneStream: PhoneCameraStream | null = null;
   private vfcId: number | null = null;
   private switchSeq = 0;
   private activeConfig: CameraConfig = { ...DEFAULT_CAMERA_CONFIG };
@@ -207,10 +188,6 @@ export class Hands {
   }
 
   getStats(): CameraStats {
-    if (this.phoneStream) {
-      const measured = this.phoneStream.getFps();
-      if (measured > 0) this.stats.cameraFps = measured;
-    }
     return { ...this.stats };
   }
 
@@ -276,18 +253,10 @@ export class Hands {
     this.stats.fps = 0;
     this.stats.cameraFps = null;
     this.stats.exposureMs = null;
-    this.stats.highSpeed = false;
-    this.stats.torch = false;
 
     if (this.vfcId != null && this.video.cancelVideoFrameCallback) {
       try { this.video.cancelVideoFrameCallback(this.vfcId); } catch { }
       this.vfcId = null;
-    }
-
-    if (this.phoneStream) {
-      const ps = this.phoneStream;
-      this.phoneStream = null;
-      await ps.stop();
     }
 
     const oldStream = this.video.srcObject as MediaStream | null;
@@ -316,16 +285,21 @@ export class Hands {
     await this.stopVideoSource();
     if (seq !== this.switchSeq) return { cancelled: true };
 
-    if (config.source === 'phone') await this.startPhoneCamera(config, seq);
-    else await this.startWebcam(config, seq);
+    await this.startWebcam(config, seq);
     if (seq !== this.switchSeq) return { cancelled: true };
 
-    await this.initModel();
+    try {
+      await this.initModel();
+    } catch (err) {
+      // Don't leave the camera light on if the model failed to load.
+      if (seq === this.switchSeq) await this.stopVideoSource();
+      throw err;
+    }
     if (seq !== this.switchSeq) return { cancelled: true };
 
     this.ready = true;
 
-    if (!this.phoneStream && this.video.requestVideoFrameCallback) {
+    if (this.video.requestVideoFrameCallback) {
       const onFrame: VideoFrameRequestCallback = (now) => {
         if (seq !== this.switchSeq) return;
         this.vfcId = this.video.requestVideoFrameCallback(onFrame);
@@ -368,69 +342,28 @@ export class Hands {
 
     this.video.srcObject = stream;
     const track = stream.getVideoTracks()[0]!;
+    track.addEventListener('ended', () => {
+      if (seq === this.switchSeq) this.onStreamStatus?.({ state: 'disconnected', message: 'Cámara desconectada.' });
+    });
     const settings = await tuneWebcamTrack(track, config.targetFps);
     if (seq !== this.switchSeq) return;
 
     await this.video.play();
     const extSettings = settings as MediaTrackSettings & { exposureTime?: number };
-    this.stats.source = 'webcam';
     this.stats.deviceLabel = track.label || 'Webcam';
     this.stats.width = settings.width || this.video.videoWidth || 0;
     this.stats.height = settings.height || this.video.videoHeight || 0;
     this.stats.cameraFps = settings.frameRate ?? null;
     this.stats.requestedFps = config.targetFps === 'max' ? (settings.frameRate || 60) : Number(config.targetFps) || 60;
-    this.stats.highSpeed = (settings.frameRate || 0) > 60;
-    this.stats.torch = false;
     this.stats.exposureMs = typeof extSettings.exposureTime === 'number' && Number.isFinite(extSettings.exposureTime)
       ? extSettings.exposureTime / 10
       : null;
   }
 
-  private async startPhoneCamera(config: CameraConfig, seq: number): Promise<void> {
-    const phoneStream = new PhoneCameraStream({
-      onFrame: (frame, now) => {
-        if (seq !== this.switchSeq || !this.ready || !this.lm) return;
-        this.stats.cameraFps = phoneStream.getFps() || this.stats.cameraFps;
-        this.processFrameSource(frame, now);
-      },
-      onStatus: (status) => {
-        if (seq === this.switchSeq) this.onStreamStatus?.(status);
-      },
-    });
-    this.phoneStream = phoneStream;
-
-    const result = await phoneStream.start({
-      cameraId: config.phoneCameraId || 'auto',
-      facing: config.phoneFacing || 'front',
-      targetFps: config.targetFps ?? 'max',
-      rotation: config.rotation || 0,
-      torch: config.phoneTorch !== false,
-    });
-
-    if (seq !== this.switchSeq || result?.cancelled || !result?.stream) {
-      await phoneStream.stop();
-      return;
-    }
-
-    const { stream, info } = result;
-    this.video.srcObject = stream;
-    this.video.play().catch(() => { });
-
-    const facingName = info?.facing === 'back' ? 'Trasera' : info?.facing === 'front' ? 'Frontal' : `Cám ${info?.cameraId ?? ''}`;
-    this.stats.source = 'phone';
-    this.stats.deviceLabel = `${info?.deviceName || 'Celular USB'} (${facingName}${info?.torch ? ' · Luz' : ''})`;
-    this.stats.width = info?.width || this.video.videoWidth || 0;
-    this.stats.height = info?.height || this.video.videoHeight || 0;
-    this.stats.cameraFps = phoneStream.getFps() || info?.requestedFps || 60;
-    this.stats.requestedFps = info?.requestedFps || 60;
-    this.stats.highSpeed = Boolean(info?.highSpeed) || (info?.requestedFps || 0) > 60;
-    this.stats.torch = Boolean(info?.torch);
-    this.stats.exposureMs = null;
-  }
-
   tick(now: number): void {
+    // requestVideoFrameCallback drives detection when available; tick() is only the fallback.
     if (
-      this.phoneStream
+      this.vfcId !== null
       || !this.ready
       || this.video.readyState < 2
       || this.video.currentTime === this.lastVideoTime
@@ -532,7 +465,15 @@ export class Hands {
     return rawHands;
   }
 
+  private lastProcessed = 0;
+  private readonly minInterval = 1000 / 60;
+
+  private dbg = { detect: 0, rescue: 0, total: 0, n: 0, over16: 0, max: 0 };
+  private dbgLast = 0;
+
   private processFrameSource(source: FrameSource, now: number): void {
+    if (now - this.lastProcessed < this.minInterval - 1) return;
+    this.lastProcessed = now;
     if (!this.lm || !this.ready) return;
     const { width, height } = sourceDimensions(source);
     if (!width || !height) return;
@@ -544,25 +485,41 @@ export class Hands {
 
     const t0 = performance.now();
     const res = this.lm.detectForVideo(source as HTMLVideoElement, detectTs);
+    const t1 = performance.now();
     let rawHands: RawHandInput[] = res.landmarks.map((lm, i) => ({
       lm,
       world: res.worldLandmarks?.[i],
     }));
     rawHands = this.rescueMissingHands(source, width, height, rawHands, now);
+    const t2 = performance.now();
 
-    this.msAvg = this.msAvg * 0.9 + (performance.now() - t0) * 0.1;
+    const d = this.dbg;
+    d.detect += t1 - t0;
+    d.rescue += t2 - t1;
+    d.total += t2 - t0;
+    d.max = Math.max(d.max, t2 - t0);
+    if (t2 - t0 > 16.7) d.over16++;
+    d.n++;
+
+    this.msAvg = this.msAvg * 0.9 + (t2 - t0) * 0.1;
     this.frames.push(now);
     while (this.frames.length && now - this.frames[0]! > 1000) this.frames.shift();
     this.stats.fps = this.frames.length;
     this.stats.ms = Math.round(this.msAvg);
 
-    if (!this.phoneStream && this.webcamFrames.length > 0 && this.stats.cameraFps == null) {
+    if (this.webcamFrames.length > 0 && this.stats.cameraFps == null) {
       this.stats.cameraFps = this.webcamFrames.length;
     }
 
     if (now - this.lastLog > 10000) {
       this.lastLog = now;
-      console.info('Manos:', JSON.stringify(this.getStats()), `${width}x${height}`);
+      console.info(
+        `[perf] n=${d.n} detect=${(d.detect / d.n).toFixed(1)}ms ` +
+        `rescue=${(d.rescue / d.n).toFixed(1)}ms total=${(d.total / d.n).toFixed(1)}ms ` +
+        `max=${d.max.toFixed(0)}ms >16ms=${d.over16} ` +
+        `cam=${this.webcamFrames.length}fps ${this.stats.delegate} ${width}x${height}`
+      );
+      this.dbg = { detect: 0, rescue: 0, total: 0, n: 0, over16: 0, max: 0 };
     }
 
     this.fingers = this.fingerTracker.update(rawHands, now, this.mirror);

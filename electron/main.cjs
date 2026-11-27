@@ -204,6 +204,10 @@ app.whenReady().then(async () => {
       event.preventDefault();
       if (!input.isAutoRepeat) win.setFullScreen(!win.isFullScreen());
     }
+    if (input.type === 'keyDown' && input.key === 'F12' && !input.isAutoRepeat) {
+      event.preventDefault();
+      win.webContents.toggleDevTools();
+    }
   });
 
   await win.loadURL('app://game/index.html');

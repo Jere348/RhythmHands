@@ -11,7 +11,6 @@ import {
 import type { MelodyCursorFinger, MelodyRunState, StageApi } from './stage-api.ts';
 import { audioEngine } from './audio.ts';
 import { getLrcText, loadLevel, type Difficulty, type LrcData, type SongEntry } from './level.ts';
-import { isPhoneCameraSupported, probePhoneCamera } from './phone-stream.ts';
 import { createHeadlessAnalyzer } from './visualizer.ts';
 import { GAMEPLAY_STYLE, gameplayViz, palette, VIZ_AUDIO_GAIN } from '../theme/vis.ts';
 
@@ -98,9 +97,37 @@ let run: ActiveRun | null = null;
 let actx: AudioContext | null = null;
 let starting = false;
 
-export function initGameEngine(stageApi: StageApi, videoEl: HTMLVideoElement): void {
+/**
+ * The camera <video> is owned by the engine. Previously it was only assigned in
+ * initGameEngine() (i.e. when a game screen mounted), so configureCamera() at boot
+ * found `video === null` and bailed out silently.
+ * Kept in the DOM (not display:none) so requestVideoFrameCallback keeps firing.
+ */
+function ensureCameraVideo(): HTMLVideoElement {
+  if (video) return video;
+  const el = document.createElement('video');
+  el.muted = true;
+  el.playsInline = true;
+  el.autoplay = true;
+  el.setAttribute('aria-hidden', 'true');
+  Object.assign(el.style, {
+    position: 'fixed',
+    left: '0',
+    top: '0',
+    width: '1px',
+    height: '1px',
+    opacity: '0',
+    pointerEvents: 'none',
+    zIndex: '-1',
+  });
+  document.body.appendChild(el);
+  video = el;
+  return el;
+}
+
+// videoEl is accepted for backwards compatibility but no longer used.
+export function initGameEngine(stageApi: StageApi, _videoEl?: HTMLVideoElement): void {
   stage = stageApi;
-  video = videoEl;
   if (!loopStarted) {
     loopStarted = true;
     requestAnimationFrame(frame);
@@ -186,21 +213,20 @@ function formatReadyMessage(stats: CameraStats | null): string {
   if (!stats) return 'Cámara lista · 2 dedos';
   const fps = Math.round(stats.cameraFps || stats.requestedFps || 0);
   const fpsTag = fps > 0 ? ` · ${fps} FPS` : '';
-  const tag = stats.source === 'phone' ? (stats.deviceLabel || 'Celular USB') : 'Webcam lista';
-  return `${tag}${fpsTag} · 2 dedos`;
+  return `${stats.deviceLabel || 'Webcam lista'}${fpsTag} · 2 dedos`;
 }
 
 async function ensureHandsInstance(): Promise<Hands | null> {
-  if (!video) return null;
   if (hands) return hands;
+  const videoEl = ensureCameraVideo();
   if (!handsModPromise) handsModPromise = import('./hands.ts');
   const { Hands: HandsCtor } = await handsModPromise;
   if (!hands) {
-    hands = new HandsCtor(video, {
+    hands = new HandsCtor(videoEl, {
       onStreamStatus: (st) => {
         const statusObj = st as { state?: string; message?: string } | null;
         if (statusObj?.state === 'disconnected') {
-          setStatus('error', `${statusObj.message ?? 'Cámara desconectada'} Revisa el cable o cambia de cámara en Ajustes.`);
+          setStatus('error', `${statusObj.message ?? 'Cámara desconectada.'} Cambia de cámara en Ajustes.`);
         }
       },
     });
@@ -216,12 +242,13 @@ export async function configureCamera(cameraConfig: Partial<CameraConfig> = {}) 
   cameraMirror = cameraConfig.mirror !== false;
   hands?.setMirror(cameraMirror);
 
-  const isPhone = cameraConfig.source === 'phone';
-  setStatus('loading', isPhone ? 'Conectando cámara del celular por USB…' : 'Iniciando cámara y modelo de manos…', null);
+  setStatus('loading', 'Iniciando cámara y modelo de manos…', null);
+  console.info('[camera] configureCamera', cameraConfig);
 
   try {
     const instance = await ensureHandsInstance();
-    if (seq !== configSeq || !instance) return { cancelled: true };
+    if (!instance) throw new Error('No se pudo crear la instancia de Hands');
+    if (seq !== configSeq) return { cancelled: true };
     const res = await instance.configureCamera(cameraConfig);
     if (seq !== configSeq || res?.cancelled) return { cancelled: true };
 
@@ -238,9 +265,8 @@ export async function configureCamera(cameraConfig: Partial<CameraConfig> = {}) 
     if (seq !== configSeq) return { cancelled: true };
     const e = err as Error;
 
-    console.error(`${e.name || 'CameraError'}: ${e.message}`);
-    const hint = isPhone ? e.message : `No camera: (${e.message})`;
-    setStatus('error', hint, null);
+    console.error('[camera] configureCamera failed:', err);
+    setStatus('error', `No camera: (${e.name ? `${e.name}: ` : ''}${e.message})`, null);
     return { ok: false, error: e.message };
   }
 }
@@ -258,8 +284,6 @@ export async function listWebcams(): Promise<WebcamOption[]> {
     .filter((d) => d.kind === 'videoinput')
     .map((d, idx) => ({ deviceId: d.deviceId, label: d.label || `Cámara ${idx + 1}` }));
 }
-
-export { isPhoneCameraSupported, probePhoneCamera };
 
 export function getCameraStream(): MediaStream | null {
   return hands?.getStream() ?? null;

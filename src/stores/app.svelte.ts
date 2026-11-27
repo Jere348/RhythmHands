@@ -5,8 +5,6 @@ import {
   configureCamera,
   setCameraMirror,
   listWebcams,
-  probePhoneCamera,
-  isPhoneCameraSupported,
   getCameraStream,
   getCameraStats,
   type CameraStatus,
@@ -15,7 +13,6 @@ import {
   type SongEntry, type Difficulty,
 } from '../engine/game.ts';
 import type { CameraConfig, TargetFpsOption } from '../engine/hands.ts';
-import type { PhoneCameraProbeResult } from '../engine/phone-stream.ts';
 import { audioEngine, type SfxName } from '../engine/audio.ts';
 import { jukebox } from '../engine/jukebox.ts';
 export type { SongEntry, Difficulty };
@@ -36,7 +33,6 @@ export const LAUNCH_TIMING = { move: 750, hold: 1000, reveal: 700 } as const;
 
 export type ScreenName = 'title' | 'main' | 'songs' | 'howto' | 'settings' | 'results';
 export type CalibrationField = 'speed' | 'latency' | 'sens';
-export type PhoneStatusKind = 'loading' | 'ready' | 'warn' | 'error';
 
 export interface DiffMeta {
   label: string;
@@ -57,39 +53,15 @@ export interface BestRecord {
   accuracy: number;
 }
 
-export interface PhoneStatus {
-  kind: PhoneStatusKind;
-  text: string;
-}
-
 export interface LastGameSummary {
   result: GameResult;
   song: SongEntry;
   isNewRecord: boolean;
 }
 
-export interface PhoneProbeDevice {
-  name?: string;
-}
-
-export interface PhoneProbeCamera {
-  id: string | number;
-  facing?: 'front' | 'back' | string;
-}
-
-export interface ExtendedPhoneProbe extends PhoneCameraProbeResult {
-  device?: PhoneProbeDevice;
-  cameras: PhoneProbeCamera[];
-}
-
 export const DEFAULT_CAMERA: Readonly<CameraConfig> = {
-  source: 'webcam',
   deviceId: '',
-  phoneCameraId: 'auto',
-  phoneFacing: 'front',
-  phoneTorch: true,
   targetFps: 'max',
-  rotation: 0,
   mirror: true,
 };
 
@@ -124,24 +96,15 @@ function clampNum(val: unknown, min: number, max: number, fallback: number): num
 
 function sanitizeCameraSettings(raw: Partial<CameraConfig> | null | undefined): CameraConfig {
   const src = raw ?? {};
-  const source: CameraConfig['source'] = src.source === 'phone' ? 'phone' : 'webcam';
   const allowedFps = new Set(['max', '240', '120', '60', '30']);
   const rawFps = String(src.targetFps ?? DEFAULT_CAMERA.targetFps);
   const targetFps: TargetFpsOption = allowedFps.has(rawFps)
     ? (rawFps === 'max' ? 'max' : Number(rawFps))
     : 'max';
-  const rotNum = Number(src.rotation);
-  const rotation = [0, 90, 180, 270].includes(rotNum) ? rotNum : 0;
-  const phoneFacing = src.phoneFacing === 'back' ? 'back' : 'front';
 
   return {
-    source,
     deviceId: typeof src.deviceId === 'string' ? src.deviceId : '',
-    phoneCameraId: typeof src.phoneCameraId === 'string' && src.phoneCameraId ? src.phoneCameraId : 'auto',
-    phoneFacing,
-    phoneTorch: src.phoneTorch !== false,
     targetFps,
-    rotation,
     mirror: src.mirror !== false,
   };
 }
@@ -199,8 +162,6 @@ class AppStore {
 
   cameraStatus = $state<CameraStatus>({ state: 'loading', message: 'Iniciando…', stats: null });
   webcams = $state<WebcamOption[]>([]);
-  phoneProbe = $state<ExtendedPhoneProbe | null>(null);
-  phoneStatus = $state<PhoneStatus>({ kind: 'loading', text: 'Buscando USB…' });
 
   lastResult = $state<LastGameSummary | null>(null);
 
@@ -228,7 +189,7 @@ class AppStore {
 
     onCameraStatus((status) => {
       this.cameraStatus = status;
-      if (status.state === 'ready' && this.settings.camera.source === 'webcam') {
+      if (status.state === 'ready') {
         void this.refreshWebcams().catch(() => { });
       }
     });
@@ -281,9 +242,6 @@ class AppStore {
       this.scheduleSongPreview(this.currentSong);
     } else if (name === 'settings') {
       void this.refreshWebcams().catch(() => { });
-      if (this.settings.camera.source === 'phone') {
-        void this.refreshPhoneProbe({ autoConnect: this.cameraStatus.state !== 'ready' }).catch(() => { });
-      }
     }
     this.audioMuted = audioEngine.isMuted();
   }
@@ -389,70 +347,13 @@ class AppStore {
     }
   }
 
-  async refreshPhoneProbe({ autoConnect = false }: { autoConnect?: boolean } = {}): Promise<ExtendedPhoneProbe | null> {
-    if (!isPhoneCameraSupported()) {
-      this.phoneStatus = { kind: 'error', text: 'Solo Electron' };
-      return null;
-    }
-    this.phoneStatus = { kind: 'loading', text: 'Buscando USB…' };
-    try {
-      const rawProbe = await probePhoneCamera();
-      const res: ExtendedPhoneProbe = {
-        ...rawProbe,
-        cameras: Array.isArray(rawProbe.cameras) ? (rawProbe.cameras as PhoneProbeCamera[]) : [],
-      };
-      this.phoneProbe = res;
-      if (res.status === 'ready') {
-        const cameras = res.cameras;
-        if (cameras.length) {
-          const prevId = this.settings.camera.phoneCameraId;
-          const chosen = cameras.find((c) => String(c.id) === String(prevId))
-            ?? cameras.find((c) => c.facing === this.settings.camera.phoneFacing)
-            ?? cameras[0];
-          if (chosen) {
-            this.settings.camera.phoneCameraId = String(chosen.id);
-            this.settings.camera.phoneFacing = chosen.facing === 'back' ? 'back' : 'front';
-          }
-        }
-        this.phoneStatus = { kind: 'ready', text: res.device?.name || 'Celular listo' };
-        this.saveSettings();
-        if (autoConnect && this.settings.camera.source === 'phone') {
-          await this.applyCameraConfig();
-        }
-      } else if (res.status === 'unauthorized') {
-        this.phoneStatus = { kind: 'warn', text: res.message || 'Autorización pendiente en el celular' };
-      } else {
-        this.phoneStatus = { kind: 'error', text: res.message || 'Sin celular USB' };
-      }
-      return res;
-    } catch (err) {
-      this.phoneStatus = { kind: 'error', text: err instanceof Error ? err.message : String(err) };
-      return null;
-    }
-  }
-
   async applyCameraConfig() {
     this.saveSettings();
     const res = await configureCamera({ ...this.settings.camera });
-    if (res?.ok && this.settings.camera.source === 'webcam') {
+    if (res?.ok) {
       void this.refreshWebcams().catch(() => { });
     }
     return res;
-  }
-
-  async switchCameraSource(nextSource: CameraConfig['source'] | string): Promise<void> {
-    const src: CameraConfig['source'] = nextSource === 'phone' ? 'phone' : 'webcam';
-    if (this.settings.camera.source === src && this.cameraStatus.state === 'ready') return;
-    audioEngine.playSfx('switch');
-    this.settings.camera.source = src;
-    this.saveSettings();
-    if (src === 'phone') {
-      const probe = await this.refreshPhoneProbe({ autoConnect: true });
-      if (!probe || probe.status !== 'ready') await this.applyCameraConfig();
-    } else {
-      await this.refreshWebcams();
-      await this.applyCameraConfig();
-    }
   }
 
   setMirror(mirror: boolean): void {
@@ -460,15 +361,6 @@ class AppStore {
     this.settings.camera.mirror = Boolean(mirror);
     setCameraMirror(this.settings.camera.mirror);
     this.saveSettings();
-  }
-
-  setPhoneTorch(enabled: boolean): void {
-    audioEngine.playSfx('switch');
-    this.settings.camera.phoneTorch = Boolean(enabled);
-    this.saveSettings();
-    if (this.settings.camera.source === 'phone' && this.settings.camera.phoneFacing === 'back') {
-      void this.applyCameraConfig();
-    }
   }
 
   resetSettings(): void {

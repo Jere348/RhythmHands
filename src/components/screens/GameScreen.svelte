@@ -14,6 +14,7 @@
     import LyricsDisplay from "../ui/LyricsDisplay.svelte";
     import MainStage from "../ui/MainStage.svelte";
     import ScoreCounter from "../ui/ScoreCounter.svelte";
+    import { app } from "../../stores/app.svelte.ts";
 
     let {
         mirror = true,
@@ -36,6 +37,10 @@
     let countdown = $state<number | null>(null);
     let session = $state<HTMLElement>();
     let initialized = false;
+    let stream = $derived.by(() => {
+        void app.cameraStatus;
+        return app.cameraStatus.state === "ready" ? app.getStream() : null;
+    });
 
     const unsubCountdown = onCountdown((val) => {
         countdown = val;
@@ -107,7 +112,7 @@
             />
         </div>
         <div class="top-slot camera-container beat-bob">
-            <CameraPreview bind:video {mirror} />
+            <CameraPreview bind:video {mirror} {stream} />
         </div>
         <div class="top-slot"></div>
     </header>
