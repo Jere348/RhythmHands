@@ -1,5 +1,29 @@
-<script>
-  import Icon from "./Icon.svelte";
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import type { HTMLButtonAttributes } from "svelte/elements";
+  import Icon, { type IconName } from "./Icon.svelte";
+
+  type ButtonVariant =
+    | "start"
+    | "launch"
+    | "primary"
+    | "secondary"
+    | "back"
+    | "icon"
+    | "mini";
+
+  interface Props extends Omit<HTMLButtonAttributes, "children" | "class"> {
+    variant?: ButtonVariant;
+    icon?: IconName | "";
+    iconSize?: number;
+    disabled?: boolean;
+    id?: string;
+    ariaLabel?: string;
+    title?: string;
+    class?: string;
+    onclick?: HTMLButtonAttributes["onclick"];
+    children?: Snippet;
+  }
 
   let {
     variant = "primary",
@@ -12,7 +36,8 @@
     class: className = "",
     onclick = undefined,
     children,
-  } = $props();
+    ...restProps
+  }: Props = $props();
 </script>
 
 <button
@@ -23,6 +48,7 @@
   {title}
   class="rh-btn variant-{variant} {className}"
   {onclick}
+  {...restProps}
 >
   {#if icon}
     <Icon name={icon} size={iconSize} />
