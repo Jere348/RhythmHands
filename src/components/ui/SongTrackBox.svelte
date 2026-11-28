@@ -100,7 +100,6 @@
         gap: 3px;
         padding: 12px 20px;
         background: #d8d8d8;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.35);
         transition: background 200ms ease;
     }
 

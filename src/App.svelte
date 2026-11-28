@@ -228,20 +228,6 @@
     {:else if app.screen === "results"}
       <ResultsScreen />
     {/if}
-    <div class="audio-toggle">
-      <Button
-        variant="back"
-        icon={app.audioMuted ? "mute" : "volume"}
-        iconSize={18}
-        ariaLabel={app.audioMuted ? "Activar sonido (M)" : "Silenciar (M)"}
-        title={app.audioMuted ? "Activar sonido (M)" : "Silenciar (M)"}
-        aria-pressed={app.audioMuted}
-        onclick={(e) => {
-          e.stopPropagation();
-          app.toggleAudio();
-        }}
-      />
-    </div>
   </div>
 {/if}
 
@@ -267,13 +253,6 @@
     z-index: 10;
     display: flex;
     flex-direction: column;
-  }
-
-  .audio-toggle {
-    position: fixed;
-    right: 24px;
-    bottom: 24px;
-    z-index: 20;
   }
 
   #game-root {
