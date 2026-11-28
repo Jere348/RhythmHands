@@ -54,7 +54,5 @@ jobs:
           files: out/*
           generate_release_notes: true
           body: |
-            **Linux:** descarga el `.AppImage`, dale permiso de ejecución y ábrelo (necesita `libfuse2`).
-            **Windows:** descarga el `.exe` y ábrelo; es portable, no se instala.
-
-            Incluye **Massive** (VTEMO) y **Don't Fight It** (Wavedash, wylie hopkins). Para añadir otras, crea una carpeta en `songs/` (junto al ejecutable) con `song.json`, `chart.json`, `cover.png` y `audio.mp3`, y añade su nombre a `songs/index.json`.
+            **Linux:** descarga el `.AppImage`, dale permiso de ejecución y ábrelo (posiblemente nesecites `libfuse2`).
+            **Windows:** descarga el `.exe` y abrelo.
