@@ -39,6 +39,25 @@ const BASE_VIDEO_SIZE: MediaTrackConstraints = {
   height: { min: 270, ideal: 480, max: 720 },
 };
 
+const MAX_RECOVERY_ATTEMPTS = 3;
+const RECOVERY_BACKOFF_MS = [0, 500, 1500];
+const HUNG_FRAME_MS = 2500;
+const MAX_CONSECUTIVE_FRAME_ERRORS = 5;
+
+const INIT_TIMEOUT_MS = 20000;
+const MUTE_GRACE_MS = 1500;
+
+const withTimeout = <T>(p: Promise<T>, ms: number, what: string): Promise<T> =>
+  new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`${what} tardó demasiado`)), ms);
+    p.then(
+      (v) => { clearTimeout(t); resolve(v); },
+      (e) => { clearTimeout(t); reject(e); },
+    );
+  });
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
 export const DEFAULT_CAMERA_CONFIG: Readonly<CameraConfig> = {
   deviceId: '',
   targetFps: 'max',
@@ -133,6 +152,12 @@ export class Hands {
   private modelReady = false;
   /** Only one frame is ever in flight; camera frames that arrive meanwhile are dropped, never queued. */
   private inFlight = false;
+  private inFlightSince = 0;
+  private recovering = false;
+  private recoveryAttempts = 0;
+  private frameErrors = 0;
+  /** Sticky after a failed GPU session: stay on CPU until reload. */
+  private forceCpu = false;
 
   private frames: number[] = [];
   private webcamFrames: number[] = [];
@@ -182,17 +207,17 @@ export class Hands {
   async initModel(): Promise<void> {
     if (this.workerReady) return this.workerReady;
 
-    this.workerReady = new Promise<void>((resolve, reject) => {
+    this.workerReady = withTimeout(new Promise<void>((resolve, reject) => {
       // The literal `new Worker(new URL(...))` form is what lets Vite bundle the worker.
       const worker = new Worker(new URL('./hands.worker.ts', import.meta.url), { name: 'hands-landmarker' });
       this.worker = worker;
 
       worker.onmessage = (e: MessageEvent<FromWorker>) => {
+        if (this.worker !== worker) return; // ignore a terminated worker's late messages
         const m = e.data;
         if (m.type === 'ready') {
-          this.stats.delegate = m.delegate;
           this.modelReady = true;
-          console.info(`[hands] worker ready · delegate=${m.delegate} · roi=${m.roi}`);
+          this.stats.delegate = m.delegate;
           resolve();
         } else if (m.type === 'result') {
           this.onWorkerResult(m);
@@ -201,29 +226,35 @@ export class Hands {
             reject(new Error(m.message));
           } else {
             console.warn('[hands] worker frame error:', m.message);
-            if (m.seq === this.switchSeq) this.inFlight = false;
+            if (m.seq === this.switchSeq) {
+              this.inFlight = false;
+              if (++this.frameErrors >= MAX_CONSECUTIVE_FRAME_ERRORS) {
+                void this.recoverWorker('repeated frame errors');
+              }
+            }
           }
         }
       };
 
       worker.onerror = (e) => {
+        if (this.worker !== worker) return;
         const err = new Error(e.message || 'Hands worker crashed');
         console.error('[hands] worker error:', e);
         if (!this.modelReady) reject(err);
-        else this.inFlight = false;
+        else void this.recoverWorker('worker crashed');
       };
 
       this.send({
         type: 'init',
         wasmUrl: WASM,
         modelUrl: MODEL,
-        delegate: readDelegatePref(),
+        delegate: this.forceCpu ? 'CPU' : readDelegatePref(),
         roi: readRoiPref(),
       });
     }).catch((err) => {
       this.disposeWorker();
       throw err;
-    });
+    }), INIT_TIMEOUT_MS, 'Cargar el modelo');
 
     return this.workerReady;
   }
@@ -240,6 +271,48 @@ export class Hands {
   dispose(): void {
     void this.stopVideoSource();
     this.disposeWorker();
+  }
+
+  private async recoverWorker(reason: string): Promise<void> {
+    if (this.recovering || !this.ready) return;
+    const seq = this.switchSeq;
+    this.recovering = true;
+    console.warn(`[hands] recovering worker (${reason})`);
+    this.onStreamStatus?.({ state: 'recovering', message: 'Reiniciando el seguimiento de manos…' });
+
+    try {
+      while (this.recoveryAttempts < MAX_RECOVERY_ATTEMPTS) {
+        const attempt = this.recoveryAttempts++;
+        if (attempt >= 1) this.forceCpu = true;
+
+        this.disposeWorker();
+        await sleep(RECOVERY_BACKOFF_MS[attempt] ?? 1500);
+        if (seq !== this.switchSeq || !this.ready) return;
+
+        try {
+          await this.initModel();
+          if (seq !== this.switchSeq || !this.ready) return;
+          this.fingerTracker.reset();
+          this.fingers = this.fingerTracker.update([], 0, this.mirror);
+          this.frameErrors = 0;
+          console.info(`[hands] worker recovered · delegate=${this.stats.delegate}`);
+          this.onStreamStatus?.({ state: 'recovered', message: 'Seguimiento de manos restaurado.' });
+          return;
+        } catch (err) {
+          console.warn(`[hands] recovery attempt ${attempt + 1} failed:`, err);
+        }
+      }
+
+      if (seq === this.switchSeq) {
+        this.ready = false;
+        this.onStreamStatus?.({
+          state: 'failed',
+          message: 'No se pudo restaurar el seguimiento de manos. Reinicia la cámara.',
+        });
+      }
+    } finally {
+      this.recovering = false;
+    }
   }
 
   async stopVideoSource(): Promise<void> {
@@ -273,7 +346,10 @@ export class Hands {
     return this.configureCamera(config);
   }
 
-  async configureCamera(rawConfig: Partial<CameraConfig> = {}): Promise<ConfigureCameraResult> {
+  async configureCamera(
+    rawConfig: Partial<CameraConfig> = {},
+    { restartWorker = false }: { restartWorker?: boolean } = {},
+  ): Promise<ConfigureCameraResult> {
     const config: CameraConfig = { ...DEFAULT_CAMERA_CONFIG, ...rawConfig };
     const seq = ++this.switchSeq;
     this.activeConfig = config;
@@ -282,7 +358,19 @@ export class Hands {
     await this.stopVideoSource();
     if (seq !== this.switchSeq) return { cancelled: true };
 
-    await this.startWebcam(config, seq);
+    if (restartWorker) {
+      this.disposeWorker();
+      this.forceCpu = false;       // give the GPU another chance
+      this.recoveryAttempts = 0;
+    }
+
+    try {
+      await this.startWebcam(config, seq);
+    } catch (err) {
+      if (seq === this.switchSeq) await this.stopVideoSource();
+      throw err;
+    }
+
     if (seq !== this.switchSeq) return { cancelled: true };
 
     try {
@@ -339,13 +427,47 @@ export class Hands {
 
     this.video.srcObject = stream;
     const track = stream.getVideoTracks()[0]!;
-    track.addEventListener('ended', () => {
-      if (seq === this.switchSeq) this.onStreamStatus?.({ state: 'disconnected', message: 'Cámara desconectada.' });
+    let muteTimer: ReturnType<typeof setTimeout> | null = null;
+    let stalled = false;
+    const clearMuteTimer = () => {
+      if (muteTimer) { clearTimeout(muteTimer); muteTimer = null; }
+    };
+
+    track.addEventListener('mute', () => {
+      if (seq !== this.switchSeq || muteTimer) return;
+      muteTimer = setTimeout(() => {
+        muteTimer = null;
+        if (seq !== this.switchSeq || !track.muted) return;
+        stalled = true;
+        this.fingerTracker.reset();
+        this.fingers = this.fingerTracker.update([], 0, this.mirror);
+        this.onStreamStatus?.({ state: 'stalled', message: 'Sin señal de la cámara…' });
+      }, MUTE_GRACE_MS);
     });
-    const settings = await tuneWebcamTrack(track, config.targetFps);
+
+    track.addEventListener('unmute', () => {
+      clearMuteTimer();
+      if (seq !== this.switchSeq || !stalled) return;
+      stalled = false;
+      this.inFlight = false;
+      this.onStreamStatus?.({ state: 'resumed', message: 'Cámara restablecida.' });
+    });
+
+    track.addEventListener('ended', () => {
+      clearMuteTimer();
+      if (seq !== this.switchSeq) return;
+      this.ready = false;
+      this.inFlight = false;
+      this.onStreamStatus?.({ state: 'disconnected', message: 'Cámara desconectada.' });
+    });
+
+    const settings = await withTimeout(tuneWebcamTrack(track, config.targetFps), 6000, 'Ajustar la cámara')
+      .catch(() => track.getSettings?.() ?? {});
     if (seq !== this.switchSeq) return;
 
-    await this.video.play();
+    await withTimeout(this.video.play(), 5000, 'Reproducir video');
+    if (seq !== this.switchSeq) return;
+
     const extSettings = settings as MediaTrackSettings & { exposureTime?: number };
     this.stats.deviceLabel = track.label || 'Webcam';
     this.stats.width = settings.width || this.video.videoWidth || 0;
@@ -375,13 +497,18 @@ export class Hands {
   private pump(now: number): void {
     if (!this.ready || !this.modelReady || !this.worker) return;
     if (this.inFlight) {
-      this.dbg.skipped++;
+      if (performance.now() - this.inFlightSince > HUNG_FRAME_MS) {
+        void this.recoverWorker('worker hung');
+      } else {
+        this.dbg.skipped++;
+      }
       return;
     }
     const v = this.video;
     if (v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
 
     this.inFlight = true;
+    this.inFlightSince = performance.now();
     const seq = this.switchSeq;
     createImageBitmap(v)
       .then((bitmap) => {
@@ -398,8 +525,10 @@ export class Hands {
   }
 
   private onWorkerResult(m: ResultMsg): void {
-    if (m.seq !== this.switchSeq) return; // stale result from a previous camera session
+    if (m.seq !== this.switchSeq) return;
     this.inFlight = false;
+    this.frameErrors = 0;
+    this.recoveryAttempts = 0;
 
     const done = performance.now();
     this.stats.width = this.video.videoWidth || this.stats.width;

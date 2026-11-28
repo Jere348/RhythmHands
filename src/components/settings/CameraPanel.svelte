@@ -106,6 +106,11 @@
           {#each app.webcams as dev (dev.deviceId)}
             <option value={dev.deviceId}>{dev.label}</option>
           {/each}
+          {#if app.settings.camera.deviceId && !app.webcams.some((d) => d.deviceId === app.settings.camera.deviceId)}
+            <option value={app.settings.camera.deviceId}
+              >Dispositivo guardado (desconectado)</option
+            >
+          {/if}
         </select>
         <Button
           id="btn-refresh-webcams"
@@ -115,7 +120,7 @@
           ariaLabel="Actualizar"
           onclick={() => {
             audioEngine.playSfx("tick");
-            app.refreshWebcams().catch(() => {});
+            void app.reconnectCamera();
           }}
         />
       </div>
@@ -163,15 +168,15 @@
 
   .cam-preview-box {
     position: relative;
-    width: 100%;
+    width: min(100%, calc(var(--preview-box-max-h) * 16 / 9));
+    margin-inline: auto;
     aspect-ratio: 16 / 9;
-    max-height: var(--preview-box-max-h);
+    /* remove: max-height: var(--preview-box-max-h); */
     border-radius: var(--radius-md);
     overflow: hidden;
     background: var(--bg);
     border: 1px solid var(--line);
   }
-
   .cam-preview-box :global(.preview) {
     width: 100%;
     height: 100%;

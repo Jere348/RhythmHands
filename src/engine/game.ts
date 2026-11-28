@@ -229,9 +229,20 @@ async function ensureHandsInstance(): Promise<Hands | null> {
   if (!hands) {
     hands = new HandsCtor(videoEl, {
       onStreamStatus: (st) => {
-        const statusObj = st as { state?: string; message?: string } | null;
-        if (statusObj?.state === 'disconnected') {
-          setStatus('error', `${statusObj.message ?? 'Cámara desconectada.'} Cambia de cámara en Ajustes.`);
+        const s = st as { state?: string; message?: string } | null;
+        switch (s?.state) {
+          case 'disconnected':
+          case 'failed':
+            setStatus('error', `${s.message ?? 'Cámara desconectada.'} Cambia de cámara en Ajustes.`);
+            break;
+          case 'stalled':
+          case 'recovering':
+            setStatus('loading', s.message ?? 'Reconectando…');
+            break;
+          case 'resumed':
+          case 'recovered':
+            setStatus('ready', formatReadyMessage(hands?.getStats() ?? null));
+            break;
         }
       },
     });
@@ -242,7 +253,10 @@ async function ensureHandsInstance(): Promise<Hands | null> {
   return hands;
 }
 
-export async function configureCamera(cameraConfig: Partial<CameraConfig> = {}) {
+export async function configureCamera(
+  cameraConfig: Partial<CameraConfig> = {},
+  opts: { restartWorker?: boolean } = {},
+) {
   const seq = ++configSeq;
   cameraMirror = cameraConfig.mirror !== false;
   hands?.setMirror(cameraMirror);
@@ -254,17 +268,21 @@ export async function configureCamera(cameraConfig: Partial<CameraConfig> = {}) 
     const instance = await ensureHandsInstance();
     if (!instance) throw new Error('No se pudo crear la instancia de Hands');
     if (seq !== configSeq) return { cancelled: true };
-    const res = await instance.configureCamera(cameraConfig);
+
+    const res = await instance.configureCamera(cameraConfig, opts);
+
     if (seq !== configSeq || res?.cancelled) return { cancelled: true };
 
     const stats = instance.getStats();
     setStatus('ready', formatReadyMessage(stats), stats);
+
     setTimeout(() => {
       if (seq === configSeq && hands?.ready) {
         const fresh = hands.getStats();
         setStatus('ready', formatReadyMessage(fresh), fresh);
       }
     }, 1500);
+
     return { ok: true, stats, stream: instance.getStream() };
   } catch (err) {
     if (seq !== configSeq) return { cancelled: true };

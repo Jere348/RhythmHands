@@ -198,6 +198,8 @@ class AppStore {
       }
     });
 
+    navigator.mediaDevices?.addEventListener('devicechange', this.#onDeviceChange);
+
     void this.initSongs();
     void configureCamera({ ...this.settings.camera });
     audioEngine.unlock();
@@ -210,6 +212,29 @@ class AppStore {
       localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(this.settings));
     } catch { }
   }
+
+  async reconnectCamera() {
+    await this.refreshWebcams().catch(() => { });
+    return configureCamera({ ...this.settings.camera }, { restartWorker: true });
+  }
+
+  #deviceChangeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  #onDeviceChange = (): void => {
+    if (this.#deviceChangeTimer) clearTimeout(this.#deviceChangeTimer);
+    this.#deviceChangeTimer = setTimeout(async () => {
+      await this.refreshWebcams().catch(() => { });
+      if (this.cameraStatus.state === 'loading') return;
+
+      const wanted = this.settings.camera.deviceId;
+      const present = !wanted || this.webcams.some((d) => d.deviceId === wanted);
+      const activeId = this.getStream()?.getVideoTracks()[0]?.getSettings().deviceId;
+
+      const needsRetry = this.cameraStatus.state === 'error' && present;
+      const preferredBack = Boolean(wanted) && present && activeId !== wanted;
+      if (needsRetry || preferredBack) void this.applyCameraConfig();
+    }, 400);
+  };
 
   saveBestRecord(songId: string, diff: string, record: BestRecord): void {
     const key = bestRecordKey(songId, diff);
@@ -348,9 +373,6 @@ class AppStore {
 
   async refreshWebcams(): Promise<void> {
     this.webcams = await listWebcams();
-    if (this.settings.camera.deviceId && !this.webcams.some((d) => d.deviceId === this.settings.camera.deviceId)) {
-      this.settings.camera.deviceId = '';
-    }
   }
 
   async applyCameraConfig() {
