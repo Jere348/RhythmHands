@@ -1,5 +1,5 @@
 import type { FingersState, HandSide } from './fingers.ts';
-import type { CameraConfig, CameraStats, Hands } from './hands.ts';
+import type { CameraConfig, CameraStats, ConfigureCameraOptions, Hands } from './hands.ts';
 import {
   buildMelodyChart,
   evaluateMelodyFrame,
@@ -224,7 +224,7 @@ export function onCameraStatus(cb: (status: CameraStatus) => void): () => void {
 
 function formatReadyMessage(stats: CameraStats | null): string {
   if (!stats) return 'Cámara lista · 2 dedos';
-  const fps = Math.round(stats.cameraFps || stats.requestedFps || 0);
+  const fps = Math.round(stats.cameraFps || 0);
   const fpsTag = fps > 0 ? ` · ${fps} FPS` : '';
   return `${stats.deviceLabel || 'Webcam lista'}${fpsTag} · 2 dedos`;
 }
@@ -263,7 +263,7 @@ async function ensureHandsInstance(): Promise<Hands | null> {
 
 export async function configureCamera(
   cameraConfig: Partial<CameraConfig> = {},
-  opts: { restartWorker?: boolean } = {},
+  opts: ConfigureCameraOptions = {},
 ) {
   const seq = ++configSeq;
   cameraMirror = cameraConfig.mirror !== false;

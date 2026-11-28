@@ -15,10 +15,14 @@ import {
 import type { CameraConfig, TargetFpsOption } from '../engine/hands.ts';
 import { audioEngine, type SfxName } from '../engine/audio.ts';
 import { jukebox } from '../engine/jukebox.ts';
+import { WifiCameraReceiver, wifiCameraOrigin } from '../engine/wifi-camera.ts';
 export type { SongEntry, Difficulty };
 
 const STORAGE_SETTINGS = 'rh-settings';
 const STORAGE_BEST = 'rh-best';
+const STORAGE_WIFI_URL = 'rh-camera-wifi-url';
+const DEFAULT_WIFI_URL = 'https://rhythmhands-camera.rhythmhands.workers.dev';
+const PREVIOUS_WIFI_URL = 'https://rhythmhands-camera.steelylynx17.chatgpt.site';
 
 export interface LaunchRect {
   x: number;
@@ -33,6 +37,10 @@ export const LAUNCH_TIMING = { move: 750, hold: 1000, reveal: 700 } as const;
 
 export type ScreenName = 'title' | 'main' | 'songs' | 'howto' | 'settings' | 'results';
 export type CalibrationField = 'speed' | 'latency' | 'audio' | 'sens';
+type WifiCameraStatus =
+  | { state: 'idle' | 'starting' | 'connecting' | 'connected' }
+  | { state: 'waiting'; url: string }
+  | { state: 'error'; message: string };
 
 export interface DiffMeta {
   label: string;
@@ -147,6 +155,19 @@ function loadBestRecords(): Record<string, BestRecord> {
   }
 }
 
+function loadWifiCameraUrl(): string {
+  const defaultUrl = String(import.meta.env.VITE_PHONE_CAMERA_URL || DEFAULT_WIFI_URL);
+  try {
+    const saved = localStorage.getItem(STORAGE_WIFI_URL);
+    if (saved && saved !== PREVIOUS_WIFI_URL && !new URL(saved).hostname.endsWith('.trycloudflare.com')) {
+      return saved;
+    }
+  } catch {
+    // An invalid or unavailable preference falls back to the bundled service.
+  }
+  return defaultUrl;
+}
+
 export function bestRecordKey(songId: string, diff: string): string {
   return `${songId}:melody:${diff}`;
 }
@@ -166,6 +187,10 @@ class AppStore {
 
   cameraStatus = $state<CameraStatus>({ state: 'loading', message: 'Iniciando…', stats: null });
   webcams = $state<WebcamOption[]>([]);
+  wifiCameraUrl = $state(loadWifiCameraUrl());
+  wifiCamera = $state<WifiCameraStatus>({ state: 'idle' });
+  #wifiReceiver: WifiCameraReceiver | null = null;
+  #usingWifiStream = false;
 
   lastResult = $state<LastGameSummary | null>(null);
 
@@ -199,6 +224,7 @@ class AppStore {
     });
 
     navigator.mediaDevices?.addEventListener('devicechange', this.#onDeviceChange);
+    window.addEventListener('pagehide', () => this.#wifiReceiver?.close());
 
     void this.initSongs();
     void configureCamera({ ...this.settings.camera });
@@ -214,6 +240,7 @@ class AppStore {
   }
 
   async reconnectCamera() {
+    this.#closeWifiCamera();
     await this.refreshWebcams().catch(() => { });
     return configureCamera({ ...this.settings.camera }, { restartWorker: true });
   }
@@ -224,7 +251,7 @@ class AppStore {
     if (this.#deviceChangeTimer) clearTimeout(this.#deviceChangeTimer);
     this.#deviceChangeTimer = setTimeout(async () => {
       await this.refreshWebcams().catch(() => { });
-      if (this.cameraStatus.state === 'loading') return;
+      if (this.#wifiReceiver || this.cameraStatus.state === 'loading') return;
 
       const wanted = this.settings.camera.deviceId;
       const present = !wanted || this.webcams.some((d) => d.deviceId === wanted);
@@ -380,12 +407,65 @@ class AppStore {
   }
 
   async applyCameraConfig() {
+    this.#closeWifiCamera();
     this.saveSettings();
     const res = await configureCamera({ ...this.settings.camera });
     if (res?.ok) {
       void this.refreshWebcams().catch(() => { });
     }
     return res;
+  }
+
+  startWifiCamera(): void {
+    const wasUsingWifi = this.#usingWifiStream;
+    this.#closeWifiCamera();
+    if (wasUsingWifi) void configureCamera({ ...this.settings.camera });
+    try {
+      const origin = wifiCameraOrigin(this.wifiCameraUrl);
+      this.wifiCameraUrl = origin.origin;
+      try { localStorage.setItem(STORAGE_WIFI_URL, origin.origin); } catch {}
+      this.saveSettings();
+      const preferred = Number(this.settings.camera.targetFps);
+      const targetFps = preferred === 30 || preferred === 60 ? preferred : 120;
+      this.wifiCamera = { state: 'starting' };
+      const receiver = new WifiCameraReceiver(origin, targetFps, (event) => {
+        if (this.#wifiReceiver !== receiver) return;
+        if (event.type === 'qr') this.wifiCamera = { state: 'waiting', url: event.url };
+        else if (event.type === 'connecting') this.wifiCamera = { state: 'connecting' };
+        else if (event.type === 'error') this.#wifiCameraFailed(event.message);
+        else {
+          this.#usingWifiStream = true;
+          void configureCamera({ ...this.settings.camera }, {
+            source: { stream: event.stream, targetFps, getStats: () => receiver.getStats() },
+          }).then((result) => {
+            if (this.#wifiReceiver !== receiver) return;
+            if (result.ok) this.wifiCamera = { state: 'connected' };
+            else this.#wifiCameraFailed(result.error ?? 'La cámara dejó de enviar video.');
+          });
+        }
+      });
+      this.#wifiReceiver = receiver;
+    } catch (error) {
+      this.#wifiCameraFailed((error as Error).message);
+    }
+  }
+
+  disconnectWifiCamera(): void {
+    const needsWebcam = this.#usingWifiStream;
+    this.#closeWifiCamera();
+    if (needsWebcam) void configureCamera({ ...this.settings.camera });
+  }
+
+  #closeWifiCamera(): void {
+    this.#wifiReceiver?.close();
+    this.#wifiReceiver = null;
+    this.#usingWifiStream = false;
+    this.wifiCamera = { state: 'idle' };
+  }
+
+  #wifiCameraFailed(message: string): void {
+    this.disconnectWifiCamera();
+    this.wifiCamera = { state: 'error', message };
   }
 
   setMirror(mirror: boolean): void {

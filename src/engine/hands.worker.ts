@@ -83,7 +83,7 @@ async function init(msg: InitMsg): Promise<void> {
 }
 
 function detectMissingSideROI(
-    source: ImageBitmap,
+    source: FrameMsg['image'],
     srcW: number,
     srcH: number,
     rawSide: HandSide,
@@ -141,7 +141,7 @@ function detectMissingSideROI(
 }
 
 function rescueMissingHands(
-    source: ImageBitmap,
+    source: FrameMsg['image'],
     srcW: number,
     srcH: number,
     rawHands: RawHandInput[],
@@ -178,29 +178,29 @@ function rescueMissingHands(
 }
 
 function processFrame(msg: FrameMsg): void {
-    const { bitmap, ts, seq } = msg;
+    const { image, ts, seq } = msg;
     try {
         if (!primary) throw new Error('Model not ready');
-        const w = bitmap.width;
-        const h = bitmap.height;
+        const w = 'displayWidth' in image ? image.displayWidth : image.width;
+        const h = 'displayHeight' in image ? image.displayHeight : image.height;
 
         const t0 = performance.now();
         lastTs = Math.max(Math.round(ts), lastTs + 1); // detectForVideo needs strictly increasing timestamps
-        const res = primary.detectForVideo(bitmap, lastTs);
+        const res = primary.detectForVideo(image, lastTs);
         const t1 = performance.now();
 
         let hands: RawHandInput[] = res.landmarks.map((lm, i) => ({
             lm,
             world: res.worldLandmarks?.[i],
         }));
-        hands = rescueMissingHands(bitmap, w, h, hands, ts);
+        hands = rescueMissingHands(image, w, h, hands, ts);
         const t2 = performance.now();
 
         ctx.postMessage({ type: 'result', seq, ts, hands, detectMs: t1 - t0, rescueMs: t2 - t1 });
     } catch (err) {
         ctx.postMessage({ type: 'error', message: (err as Error)?.message ?? String(err), seq });
     } finally {
-        bitmap.close();
+        image.close();
     }
 }
 

@@ -13,7 +13,7 @@ export interface InitMsg {
 }
 export interface FrameMsg {
     type: 'frame';
-    bitmap: ImageBitmap; // transferred, the worker closes it
+    image: ImageBitmap | VideoFrame; // transferred, the worker closes it
     ts: number;          // capture time (main-thread performance.now domain)
     seq: number;         // camera session, echoed back so stale results can be dropped
 }

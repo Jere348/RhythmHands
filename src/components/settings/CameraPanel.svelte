@@ -1,32 +1,50 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { toDataURL } from "qrcode";
   import Button from "../ui/Button.svelte";
   import ToggleSwitch from "../ui/ToggleSwitch.svelte";
   import CameraPreview from "../ui/CameraPreview.svelte";
   import { app } from "../../stores/app.svelte.ts";
   import { audioEngine } from "../../engine/audio.ts";
-
-  interface CameraStats {
-    cameraFps?: number;
-    requestedFps?: number;
-    deviceLabel?: string;
-    width?: number;
-    height?: number;
-    fps?: number;
-    delegate?: string;
-  }
+  import type { CameraStats } from "../../engine/hands.ts";
 
   let previewVideoEl = $state<HTMLVideoElement | null>(null);
+  let liveStats = $state<CameraStats | null>(null);
+  let qrImage = $state("");
+  let qrError = $state(false);
+  let showWifiOptions = $state(!app.wifiCameraUrl);
+  const wifiActive = $derived(
+    ["starting", "waiting", "connecting", "connected"].includes(app.wifiCamera.state),
+  );
+
+  onMount(() => {
+    const update = () => (liveStats = app.getStats());
+    update();
+    const timer = window.setInterval(update, 500);
+    return () => window.clearInterval(timer);
+  });
+
+  $effect(() => {
+    const camera = app.cameraStatus;
+    liveStats = camera.state === "ready" ? camera.stats : null;
+  });
+
+  $effect(() => {
+    qrImage = "";
+    qrError = false;
+    const pair = app.wifiCamera;
+    if (pair.state !== "waiting") return;
+    let current = true;
+    void toDataURL(pair.url, { errorCorrectionLevel: "M", margin: 4, width: 360 })
+      .then((image) => { if (current) qrImage = image; })
+      .catch(() => { if (current) qrError = true; });
+    return () => { current = false; };
+  });
 
   let activeStream = $derived.by(() => {
     void app.cameraStatus;
     const s = app.getStream() as MediaStream | null;
     return s && app.cameraStatus.state === "ready" ? s : null;
-  });
-
-  let liveStats = $derived.by(() => {
-    void app.cameraStatus;
-    void activeStream;
-    return app.getStats() as CameraStats | null;
   });
 
   let hudDevice = $derived.by(() => {
@@ -41,8 +59,12 @@
       liveStats.width && liveStats.height
         ? `${liveStats.width}x${liveStats.height}`
         : "";
-    const handFps = Math.round(liveStats.fps || 0);
-    return [resText, handFps ? `${handFps} FPS` : "", liveStats.delegate]
+    return [
+      resText,
+      liveStats.cameraFps !== null ? `${Math.round(liveStats.cameraFps)} FPS video` : "",
+      `${Math.round(liveStats.fps)} FPS manos`,
+      liveStats.bufferMs != null ? `${liveStats.bufferMs} ms de búfer` : "",
+    ]
       .filter(Boolean)
       .join(" · ");
   });
@@ -68,7 +90,8 @@
     const val = e.currentTarget.value;
     app.settings.camera.targetFps =
       val === "max" ? "max" : Number(val) || "max";
-    void app.applyCameraConfig();
+    if (wifiActive) app.startWifiCamera();
+    else void app.applyCameraConfig();
   }
 </script>
 
@@ -86,15 +109,75 @@
       </div>
     {/if}
 
-    <div class="cam-preview-hud">
-      <span>{hudDevice}</span>
-      <span>{hudMetrics}</span>
-    </div>
+    {#if app.wifiCamera.state !== "waiting"}
+      <div class="cam-preview-hud">
+        <span>{hudDevice}</span>
+        <span>{hudMetrics}</span>
+      </div>
+    {/if}
+
+    {#if app.wifiCamera.state === "waiting"}
+      <div class="wifi-qr">
+        {#if qrImage}
+          <img src={qrImage} alt="Código QR para conectar la cámara del celular" />
+        {:else}
+          <span>{qrError ? "Usa el enlace de emparejamiento." : "Generando QR…"}</span>
+        {/if}
+      </div>
+    {/if}
   </div>
+
+  <section class="wifi-panel" aria-label="Cámara Wi-Fi">
+    <div class="cam-inline-row wifi-actions">
+      {#if wifiActive}
+        <span class="wifi-title">Cámara Wi-Fi</span>
+        <Button onclick={() => app.disconnectWifiCamera()}>
+          {app.wifiCamera.state === "connected" ? "Desconectar" : "Cancelar"}
+        </Button>
+      {:else}
+        <Button icon="cam-phone" onclick={() => app.startWifiCamera()}>
+          Conectar celular por Wi-Fi
+        </Button>
+        <Button aria-expanded={showWifiOptions} onclick={() => (showWifiOptions = !showWifiOptions)}>
+          Servicio
+        </Button>
+      {/if}
+    </div>
+
+    {#if !wifiActive && showWifiOptions}
+      <div class="cam-field wifi-service">
+        <label for="wifi-service-url" class="cam-label">URL HTTPS del servicio</label>
+        <input
+          id="wifi-service-url"
+          class="studio-select"
+          type="url"
+          placeholder="https://camara.ejemplo.com"
+          bind:value={app.wifiCameraUrl}
+        />
+      </div>
+    {/if}
+
+    <div aria-live="polite">
+      {#if app.wifiCamera.state === "waiting"}
+        <p>Escanea el QR con el celular conectado a la misma red Wi-Fi.</p>
+        <input
+          class="studio-select wifi-link"
+          aria-label="Enlace de emparejamiento"
+          value={app.wifiCamera.url}
+          readonly
+          onfocus={(event) => event.currentTarget.select()}
+        />
+      {:else if app.wifiCamera.state === "starting" || app.wifiCamera.state === "connecting"}
+        <p>{app.wifiCamera.state === "starting" ? "Solicitando un código…" : "Recibiendo video del celular…"}</p>
+      {:else if app.wifiCamera.state === "error"}
+        <p class="wifi-error">{app.wifiCamera.message}</p>
+      {/if}
+    </div>
+  </section>
 
   <div class="cam-subpanel">
     <div class="cam-field">
-      <label for="set-webcam-device" class="cam-label">Dispositivo</label>
+      <label for="set-webcam-device" class="cam-label">Webcam del equipo</label>
       <div class="cam-inline-row">
         <select
           id="set-webcam-device"
@@ -129,14 +212,14 @@
 
   <div class="cam-grid-2">
     <div class="cam-field">
-      <label for="set-cam-fps" class="cam-label">FPS</label>
+      <label for="set-cam-fps" class="cam-label">FPS objetivo</label>
       <select
         id="set-cam-fps"
         class="studio-select"
         value={String(app.settings.camera.targetFps ?? "max")}
         onchange={handleFpsChange}
       >
-        <option value="max">Máximo (60+)</option>
+        <option value="max">Máximo disponible</option>
         <option value="120">120 FPS</option>
         <option value="60">60 FPS</option>
         <option value="30">30 FPS</option>
@@ -208,6 +291,54 @@
     font-family: var(--font-mono);
     font-size: 0.7rem;
     color: var(--text);
+  }
+
+  .wifi-qr {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--surface-overlay);
+  }
+
+  .wifi-qr img {
+    display: block;
+    width: min(44%, 204px);
+    aspect-ratio: 1;
+    image-rendering: pixelated;
+  }
+
+  .wifi-panel {
+    padding: 0 0 11px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .wifi-actions {
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .wifi-title {
+    color: var(--cyan);
+    font-weight: 700;
+  }
+
+  .wifi-service {
+    margin-top: 9px;
+  }
+
+  .wifi-panel p {
+    margin: 7px 0;
+    color: var(--muted);
+  }
+
+  .wifi-panel .wifi-error {
+    color: var(--danger-text);
+  }
+
+  .wifi-link {
+    width: 100%;
   }
 
   .cam-subpanel {

@@ -1,5 +1,6 @@
 import { FingerTracker, type FingersState } from './fingers.ts';
 import type { DelegatePref, FromWorker, ResultMsg, ToWorker } from './hands-protocol.ts';
+import type { WifiCameraVideoStats } from './wifi-camera.ts';
 
 export type TargetFpsOption = 'max' | 240 | 120 | 60 | 30 | number;
 
@@ -19,6 +20,18 @@ export interface CameraStats {
   cameraFps: number | null;
   requestedFps: number | null;
   exposureMs: number | null;
+  bufferMs?: number | null;
+}
+
+export interface RemoteCameraSource {
+  stream: MediaStream;
+  targetFps: number;
+  getStats: () => WifiCameraVideoStats;
+}
+
+export interface ConfigureCameraOptions {
+  restartWorker?: boolean;
+  source?: RemoteCameraSource;
 }
 
 export interface HandsOptions {
@@ -46,6 +59,10 @@ const MAX_CONSECUTIVE_FRAME_ERRORS = 5;
 
 const INIT_TIMEOUT_MS = 20000;
 const MUTE_GRACE_MS = 1500;
+
+type FrameProcessorConstructor = new (options: { track: MediaStreamTrack; maxBufferSize: number }) => {
+  readable: ReadableStream<VideoFrame>;
+};
 
 const withTimeout = <T>(p: Promise<T>, ms: number, what: string): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -150,9 +167,10 @@ export class Hands {
   private worker: Worker | null = null;
   private workerReady: Promise<void> | null = null;
   private modelReady = false;
-  /** Only one frame is ever in flight; camera frames that arrive meanwhile are dropped, never queued. */
+  /** One inference in flight, with at most the newest unprocessed Wi-Fi frame waiting. */
   private inFlight = false;
   private inFlightSince = 0;
+  private pendingFrame: { frame: VideoFrame; now: number } | null = null;
   private recovering = false;
   private recoveryAttempts = 0;
   private frameErrors = 0;
@@ -164,6 +182,9 @@ export class Hands {
   private msAvg = 0;
   private lastVideoTime = -1;
   private vfcId: number | null = null;
+  private frameReader: ReadableStreamDefaultReader<VideoFrame> | null = null;
+  private remoteSource: RemoteCameraSource | null = null;
+  private unwatchTrack: (() => void) | null = null;
   private switchSeq = 0;
   private activeConfig: CameraConfig = { ...DEFAULT_CAMERA_CONFIG };
 
@@ -197,7 +218,19 @@ export class Hands {
   }
 
   getStats(): CameraStats {
-    return { ...this.stats };
+    const now = performance.now();
+    while (this.frames.length && now - this.frames[0]! > 1000) this.frames.shift();
+    const stats = { ...this.stats, fps: this.frames.length };
+    const remote = this.remoteSource?.getStats();
+    if (!remote) return stats;
+    while (this.webcamFrames.length && now - this.webcamFrames[0]! > 1000) this.webcamFrames.shift();
+    return {
+      ...stats,
+      cameraFps: remote.fps ?? (this.webcamFrames.length || null),
+      width: remote.width || stats.width,
+      height: remote.height || stats.height,
+      bufferMs: remote.bufferMs,
+    };
   }
 
   private send(msg: ToWorker, transfer: Transferable[] = []): void {
@@ -268,6 +301,7 @@ export class Hands {
     this.workerReady = null;
     this.modelReady = false;
     this.inFlight = false;
+    this.clearPendingFrame();
   }
 
   /** Call when the whole Hands instance is no longer needed. */
@@ -321,11 +355,19 @@ export class Hands {
   async stopVideoSource(): Promise<void> {
     this.ready = false;
     this.inFlight = false;
+    this.clearPendingFrame();
     this.frames = [];
     this.webcamFrames = [];
     this.stats.fps = 0;
     this.stats.cameraFps = null;
     this.stats.exposureMs = null;
+    this.remoteSource = null;
+    this.unwatchTrack?.();
+    this.unwatchTrack = null;
+
+    const reader = this.frameReader;
+    this.frameReader = null;
+    if (reader) void reader.cancel().catch(() => {});
 
     if (this.vfcId != null && this.video.cancelVideoFrameCallback) {
       try { this.video.cancelVideoFrameCallback(this.vfcId); } catch { }
@@ -351,7 +393,7 @@ export class Hands {
 
   async configureCamera(
     rawConfig: Partial<CameraConfig> = {},
-    { restartWorker = false }: { restartWorker?: boolean } = {},
+    { restartWorker = false, source }: ConfigureCameraOptions = {},
   ): Promise<ConfigureCameraResult> {
     const config: CameraConfig = { ...DEFAULT_CAMERA_CONFIG, ...rawConfig };
     const seq = ++this.switchSeq;
@@ -368,7 +410,8 @@ export class Hands {
     }
 
     try {
-      await this.startWebcam(config, seq);
+      if (source) await this.startRemoteCamera(source, seq);
+      else await this.startWebcam(config, seq);
     } catch (err) {
       if (seq === this.switchSeq) await this.stopVideoSource();
       throw err;
@@ -387,6 +430,11 @@ export class Hands {
 
     this.ready = true;
 
+    if (!source || !this.startFrameReader(source.stream.getVideoTracks()[0]!, seq)) this.startVideoCallbacks(seq);
+    return { stats: this.getStats(), stream: this.getStream() };
+  }
+
+  private startVideoCallbacks(seq: number): void {
     if (this.video.requestVideoFrameCallback) {
       const onFrame: VideoFrameRequestCallback = (now) => {
         if (seq !== this.switchSeq) return;
@@ -397,8 +445,44 @@ export class Hands {
       };
       this.vfcId = this.video.requestVideoFrameCallback(onFrame);
     }
+  }
 
-    return { stats: this.getStats(), stream: this.getStream() };
+  private startFrameReader(track: MediaStreamTrack, seq: number): boolean {
+    const Processor = (globalThis as { MediaStreamTrackProcessor?: FrameProcessorConstructor }).MediaStreamTrackProcessor;
+    if (!Processor) return false;
+    try {
+      const reader = new Processor({ track, maxBufferSize: 1 }).readable.getReader();
+      this.frameReader = reader;
+      void this.readFrames(reader, seq);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async readFrames(reader: ReadableStreamDefaultReader<VideoFrame>, seq: number): Promise<void> {
+    try {
+      while (this.frameReader === reader) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (this.frameReader !== reader || seq !== this.switchSeq) {
+          value.close();
+          break;
+        }
+        const now = performance.now();
+        this.webcamFrames.push(now);
+        while (this.webcamFrames.length && now - this.webcamFrames[0]! > 1000) this.webcamFrames.shift();
+        this.pump(now, value);
+      }
+    } catch (error) {
+      console.warn('[hands] No se pudo leer la pista de video:', error);
+    } finally {
+      reader.releaseLock();
+      if (this.frameReader === reader) {
+        this.frameReader = null;
+        if (seq === this.switchSeq && this.ready) this.startVideoCallbacks(seq);
+      }
+    }
   }
 
   private async startWebcam(config: CameraConfig, seq: number): Promise<void> {
@@ -430,42 +514,7 @@ export class Hands {
 
     this.video.srcObject = stream;
     const track = stream.getVideoTracks()[0]!;
-    let muteTimer: ReturnType<typeof setTimeout> | null = null;
-    let stalled = false;
-    const clearMuteTimer = () => {
-      if (muteTimer) { clearTimeout(muteTimer); muteTimer = null; }
-    };
-
-    track.addEventListener('mute', () => {
-      if (seq !== this.switchSeq || muteTimer) return;
-      muteTimer = setTimeout(() => {
-        muteTimer = null;
-        if (seq !== this.switchSeq || !track.muted) return;
-        stalled = true;
-        this.fingerTracker.reset();
-        this.fingers = this.fingerTracker.update([], 0, this.mirror);
-        this.onStreamStatus?.({ state: 'stalled', message: 'Sin señal de la cámara…' });
-      }, MUTE_GRACE_MS);
-    });
-
-    track.addEventListener('unmute', () => {
-      clearMuteTimer();
-      if (seq !== this.switchSeq || !stalled) return;
-      stalled = false;
-      this.inFlight = false;
-      this.onStreamStatus?.({ state: 'resumed', message: 'Cámara restablecida.' });
-    });
-
-    track.addEventListener('ended', () => {
-      clearMuteTimer();
-      if (seq !== this.switchSeq) return;
-      this.switchSeq++;
-      this.ready = false;
-      this.inFlight = false;
-      this.fingerTracker.reset();
-      this.fingers = this.fingerTracker.update([], 0, this.mirror);
-      this.onStreamStatus?.({ state: 'disconnected', message: 'Cámara desconectada.' });
-    });
+    this.watchTrack(track, seq);
 
     const settings = await withTimeout(tuneWebcamTrack(track, config.targetFps), 6000, 'Ajustar la cámara')
       .catch(() => track.getSettings?.() ?? {});
@@ -485,10 +534,70 @@ export class Hands {
       : null;
   }
 
+  private async startRemoteCamera(source: RemoteCameraSource, seq: number): Promise<void> {
+    const track = source.stream.getVideoTracks()[0];
+    if (!track || track.readyState !== 'live') throw new Error('El celular dejó de enviar video.');
+    this.remoteSource = source;
+    this.video.srcObject = source.stream;
+    this.watchTrack(track, seq);
+    await withTimeout(this.video.play(), 5000, 'Reproducir video del celular');
+    if (seq !== this.switchSeq) return;
+    this.stats.deviceLabel = 'Celular por Wi-Fi';
+    this.stats.width = this.video.videoWidth;
+    this.stats.height = this.video.videoHeight;
+    this.stats.requestedFps = source.targetFps;
+  }
+
+  private watchTrack(track: MediaStreamTrack, seq: number): void {
+    let muteTimer: ReturnType<typeof setTimeout> | null = null;
+    let stalled = false;
+    const clearMuteTimer = () => {
+      if (muteTimer) { clearTimeout(muteTimer); muteTimer = null; }
+    };
+
+    const onMute = () => {
+      if (seq !== this.switchSeq || muteTimer) return;
+      muteTimer = setTimeout(() => {
+        muteTimer = null;
+        if (seq !== this.switchSeq || !track.muted) return;
+        stalled = true;
+        this.fingerTracker.reset();
+        this.fingers = this.fingerTracker.update([], 0, this.mirror);
+        this.onStreamStatus?.({ state: 'stalled', message: 'Sin señal de la cámara…' });
+      }, MUTE_GRACE_MS);
+    };
+
+    const onUnmute = () => {
+      clearMuteTimer();
+      if (seq !== this.switchSeq || !stalled) return;
+      stalled = false;
+      this.inFlight = false;
+      this.onStreamStatus?.({ state: 'resumed', message: 'Cámara restablecida.' });
+    };
+
+    const onEnded = () => {
+      clearMuteTimer();
+      if (seq !== this.switchSeq) return;
+      this.switchSeq++;
+      void this.stopVideoSource();
+      this.onStreamStatus?.({ state: 'disconnected', message: 'Cámara desconectada.' });
+    };
+    track.addEventListener('mute', onMute);
+    track.addEventListener('unmute', onUnmute);
+    track.addEventListener('ended', onEnded);
+    this.unwatchTrack = () => {
+      clearMuteTimer();
+      track.removeEventListener('mute', onMute);
+      track.removeEventListener('unmute', onUnmute);
+      track.removeEventListener('ended', onEnded);
+    };
+  }
+
   /** Fallback driver for browsers without requestVideoFrameCallback. */
   tick(now: number): void {
     if (
       this.vfcId !== null
+      || this.frameReader !== null
       || !this.ready
       || this.video.readyState < 2
       || this.video.currentTime === this.lastVideoTime
@@ -500,34 +609,55 @@ export class Hands {
   }
 
   /** Grab the current video frame and hand it to the worker, unless it is still busy. */
-  private pump(now: number): void {
-    if (!this.ready || !this.modelReady || !this.worker) return;
+  private pump(now: number, frame?: VideoFrame): void {
+    const worker = this.worker;
+    if (!this.ready || !this.modelReady || !worker) {
+      frame?.close();
+      return;
+    }
     if (this.inFlight) {
       if (performance.now() - this.inFlightSince > HUNG_FRAME_MS) {
+        frame?.close();
         void this.recoverWorker('worker hung');
+      } else if (frame) {
+        if (this.pendingFrame) this.dbg.skipped++;
+        this.clearPendingFrame();
+        this.pendingFrame = { frame, now };
       } else {
         this.dbg.skipped++;
       }
       return;
     }
     const v = this.video;
-    if (v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
+    if (!frame && (v.readyState < 2 || !v.videoWidth || !v.videoHeight)) return;
 
     this.inFlight = true;
     this.inFlightSince = performance.now();
+    this.clearPendingFrame();
     const seq = this.switchSeq;
-    createImageBitmap(v)
-      .then((bitmap) => {
-        if (seq !== this.switchSeq || !this.worker) {
-          bitmap.close();
-          return;
-        }
-        this.send({ type: 'frame', bitmap, ts: now, seq }, [bitmap]);
-      })
-      .catch((err) => {
-        if (seq === this.switchSeq) this.inFlight = false;
-        console.warn('[hands] createImageBitmap failed:', err);
-      });
+    const submit = (image: ImageBitmap | VideoFrame) => {
+      if (seq !== this.switchSeq || this.worker !== worker || !this.ready) {
+        image.close();
+        return;
+      }
+      try {
+        worker.postMessage({ type: 'frame', image, ts: now, seq } satisfies ToWorker, [image]);
+      } catch (error) {
+        image.close();
+        this.inFlight = false;
+        console.warn('[hands] No se pudo enviar el fotograma:', error);
+      }
+    };
+    if (frame) submit(frame);
+    else void createImageBitmap(v).then(submit).catch((err) => {
+      if (seq === this.switchSeq && this.worker === worker) this.inFlight = false;
+      console.warn('[hands] createImageBitmap failed:', err);
+    });
+  }
+
+  private clearPendingFrame(): void {
+    this.pendingFrame?.frame.close();
+    this.pendingFrame = null;
   }
 
   private onWorkerResult(m: ResultMsg): void {
@@ -566,6 +696,12 @@ export class Hands {
         `cam=${this.webcamFrames.length}fps ${this.stats.delegate} ${this.stats.width}x${this.stats.height}`,
       );
       this.dbg = { detect: 0, rescue: 0, lag: 0, n: 0, skipped: 0 };
+    }
+
+    const pending = this.pendingFrame;
+    if (pending) {
+      this.pendingFrame = null;
+      this.pump(pending.now, pending.frame);
     }
   }
 }

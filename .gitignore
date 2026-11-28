@@ -1,8 +1,10 @@
 .claude/
 songs/*/audio.*
 node_modules/
+.wrangler/
 assets/models/
 assets/tools/
 dist/
 dist-renderer/
 !songs/massive-vtemo/audio.mp3
+!songs/dont-fight-it/audio.mp3

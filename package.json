@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "start": "vite build && electron .",
-    "test": "node tools/validate-charts.mjs && node tools/test-phone-camera.mjs && node tools/test-melody.mjs",
+    "test": "node tools/validate-charts.mjs && node tools/test-phone-camera.mjs && node --test tools/test-wifi-camera.mjs && node tools/test-melody.mjs",
+    "phone:serve": "node phone-camera/server.mjs",
     "postinstall": "node tools/fetch-model.mjs",
     "dist": "vite build && electron-builder --linux AppImage --win portable",
     "dist:linux": "vite build && electron-builder --linux AppImage",
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@iconify-json/carbon": "^1.2.30",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@types/qrcode": "^1.5.6",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
     "svelte": "^5.59.1",
@@ -31,9 +33,11 @@
     "color.js": "^1.2.0",
     "pixi-filters": "^6.1.5",
     "pixi.js": "^8.23.0",
-    "realtime-bpm-analyzer": "^6.3.0"
+    "qrcode": "^1.5.4",
+    "realtime-bpm-analyzer": "^6.3.0",
+    "ws": "^8.23.1"
   },
-  "version": "2.0.0",
+  "version": "2.0.2",
   "description": "Juego de ritmo con seguimiento de manos",
   "build": {
     "appId": "com.rhythmhands.game",
