@@ -63,8 +63,6 @@
   --metric-value-size: 1.65rem;
 
   /* ---- 3. Backdrop, Blur & Depth ---- */
-  --bg-image: url('/assets/art/menu-bg.jpg');
-  --bg-vignette: radial-gradient(ellipse at 22% 52%, rgba(7, 9, 13, 0.28), rgba(7, 9, 13, 0.86) 76%);
   --bg-drift-duration: 26s;
   --bg-album-blur: 42px;
   --bg-album-saturate: 1.15;
