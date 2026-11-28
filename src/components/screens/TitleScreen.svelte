@@ -15,25 +15,17 @@
 >
   <div class="title-center">
     <div class="logo-stage">
-      {#if !logoFailed}
-        <img
-          id="title-logo-img"
-          class="title-logo-img"
-          src="assets/sprites/logo.svg"
-          alt="RhythmHands"
-          width="1000"
-          height="150"
-          onerror={() => {
-            logoFailed = true;
-          }}
-        />
-      {:else}
-        <div class="title-logo-fallback">
-          <span class="logo-word-1">RHYTHM</span><span class="logo-slash"
-            >//</span
-          ><span class="logo-word-2">HANDS</span>
-        </div>
-      {/if}
+      <img
+        id="title-logo-img"
+        class="title-logo-img"
+        src="assets/art/Brand-light.png"
+        alt="RhythmHands"
+        width="1000"
+        height="150"
+        onerror={() => {
+          logoFailed = true;
+        }}
+      />
     </div>
 
     <Button
@@ -92,22 +84,6 @@
     width: 100%;
     height: auto;
     display: block;
-    filter: drop-shadow(0 18px 42px rgba(0, 0, 0, 0.65));
-  }
-
-  .title-logo-fallback {
-    font-family: var(--font-display);
-    font-size: clamp(3rem, 7vw, 5.2rem);
-    font-weight: 800;
-    text-align: center;
-  }
-
-  .logo-slash {
-    color: var(--cyan);
-    margin: 0 8px;
-  }
-  .logo-word-2 {
-    font-weight: 300;
-    color: var(--muted);
+    filter: drop-shadow(0 0px 5px rgba(0, 0, 0, 0.65));
   }
 </style>

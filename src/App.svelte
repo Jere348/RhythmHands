@@ -6,7 +6,7 @@
   import SongIntro from "./components/screens/SongIntro.svelte";
   import { app, LAUNCH_TIMING, type ScreenName } from "./stores/app.svelte.ts";
 
-  import BentoGridBackground from "./components/layout/BentoGridBackground.svelte";
+  import BentoGridBackground from "./components/ui/BentoGridBackground.svelte";
   import GameScreen from "./components/screens/GameScreen.svelte";
 
   import TitleScreen from "./components/screens/TitleScreen.svelte";
@@ -27,7 +27,7 @@
   ];
 
   const TITLE_POINT = { x: 0.5, y: 0.5 };
-  const DEFAULT_POINT = { x: 0.9, y: 0.2 };
+  const DEFAULT_POINT = { x: 0.8, y: 0.0 };
 
   let camVideo: HTMLVideoElement | null = $state(null);
   let point = $state({ x: TITLE_POINT.x, y: TITLE_POINT.y });
@@ -173,11 +173,11 @@
   visible={!app.isGameRunning &&
     app.screen !== "songs" &&
     app.screen !== "results"}
-  accent="#7730f2"
+  accent="#FF2020"
   {point}
-  baseAlpha={0.001}
+  baseAlpha={0.05}
   peakAlpha={0.95}
-  radius={1000}
+  radius={600}
 />
 
 {#if app.isGameRunning && app.currentSong}

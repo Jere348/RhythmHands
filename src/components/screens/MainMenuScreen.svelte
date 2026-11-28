@@ -84,13 +84,13 @@
     {focusAngle}
     beat={beatVal}
     beatStrong={beatStrongVal}
-    color="#c8a8ff"
+    color="#3E7EFD"
   />
 
   <div class="main-brand">
     <img
       class="main-menu-logo"
-      src="assets/sprites/logo.svg"
+      src="assets/art/Brand-light.png"
       alt="RhythmHands"
     />
   </div>
@@ -140,8 +140,7 @@
 
   .main-brand {
     align-self: flex-end;
-    margin-top: 28px;
-    margin-right: 44px;
+    margin: 80px;
     position: relative;
     z-index: 3;
     transform: translateY(calc(var(--beat) * -1.5px))
@@ -173,9 +172,9 @@
     border-radius: 50%;
     background: radial-gradient(
       circle at 38% 38%,
-      color-mix(in srgb, #c8a8ff 65%, #ffffff 35%),
-      #c8a8ff 58%,
-      color-mix(in srgb, #c8a8ff 52%, #050811 48%) 100%
+      color-mix(in srgb, #3e7efd 65%, #ffffff 35%),
+      #3e7efd 58%,
+      color-mix(in srgb, #3e7efd 52%, #050811 48%) 100%
     );
     transform-origin: 0% 100%;
     transform: translate(-34%, 34%)
@@ -183,9 +182,9 @@
       scale(calc(1 + var(--beat) * 0.02 + var(--beat-strong) * 0.035));
     box-shadow:
       0 0 calc(158px + var(--beat-strong) * 1056px)
-        color-mix(in srgb, #c8a8ff 88%, transparent),
+        color-mix(in srgb, #3e7efd 88%, transparent),
       0 0 calc(172px + var(--beat-strong) * 1050px)
-        color-mix(in srgb, #c8a8ff 60%, transparent),
+        color-mix(in srgb, #3e7efd 60%, transparent),
       inset 0 0 22px rgba(255, 255, 255, 0.5);
     pointer-events: none;
     will-change: transform, box-shadow;
@@ -277,7 +276,7 @@
     opacity: 1;
     background: linear-gradient(
       90deg,
-      color-mix(in srgb, #c8a8ff 24%, var(--bg, #090b10) 76%) 0%,
+      color-mix(in srgb, #3e7efd 24%, var(--bg, #090b10) 76%) 0%,
       color-mix(in srgb, var(--bg, #090b10) 68%, transparent) 72%,
       transparent 100%
     );

@@ -15,7 +15,7 @@
   }
 
   let {
-    accent = "#4c1e9c",
+    accent = "#FF0000",
     point = { x: 0.78, y: 0.22 },
     radius = 540,
     cellSize = 20,

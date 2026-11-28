@@ -14,7 +14,7 @@
     type CoverPalette,
   } from "../../utils/coverColor.ts";
   import SongTrackBox from "../ui/SongTrackBox.svelte";
-  import BentoGridBackground from "../layout/BentoGridBackground.svelte";
+  import BentoGridBackground from "../ui/BentoGridBackground.svelte";
 
   const ROW_H = 96;
   const MAX_OFFSET = 550;

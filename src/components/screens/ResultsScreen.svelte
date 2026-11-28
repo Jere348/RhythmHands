@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import Button from "../ui/Button.svelte";
   import RadialVisualizer from "../ui/RadialVisualizer.svelte";
-  import BentoGridBackground from "../layout/BentoGridBackground.svelte";
+  import BentoGridBackground from "../ui/BentoGridBackground.svelte";
   import { app, diffLabel, type SongEntry } from "../../stores/app.svelte.ts";
   import { audioEngine } from "../../engine/audio.ts";
   import DifficultyBadge from "../ui/DifficultyBadge.svelte";
