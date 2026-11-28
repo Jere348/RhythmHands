@@ -9,7 +9,7 @@ const BGM_TRACKS: readonly string[] = [
     'liqwyd-let-go.mp3',
     'roa-music-skywish.mp3',
     'tubebackr-get-away.mp3',
-    'vtemo-massive.mp3',
+    './songs/massive-vtemo/audio.mp3', // same track as the playable song, kept once to avoid a 5 MB duplicate
 ];
 
 export interface JukeboxSong {

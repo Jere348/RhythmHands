@@ -5,3 +5,4 @@ assets/models/
 assets/tools/
 dist/
 dist-renderer/
+!songs/massive-vtemo/audio.mp3

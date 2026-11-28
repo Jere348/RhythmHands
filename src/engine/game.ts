@@ -93,6 +93,7 @@ let camStatus: CameraStatus = { state: 'loading', message: 'Cargando cámara y m
 const statusCbs = new Set<(status: CameraStatus) => void>();
 
 let countdownValue: number | null = null;
+let countdownReady = false;
 let triggerCountdownFn: (() => void) | null = null;
 let cancelCountdownFn: (() => void) | null = null;
 const countdownCbs = new Set<(value: number | null) => void>();
@@ -156,6 +157,8 @@ export function onCountdown(cb: (value: number | null) => void): () => void {
 
 /** Called once the intro transition finishes so the 3s countdown starts after SongIntro. */
 export function beginGameCountdown(): void {
+  if (!starting && !triggerCountdownFn) return;
+  countdownReady = true;
   triggerCountdownFn?.();
 }
 
@@ -169,6 +172,7 @@ function runCountdown(seconds: number): Promise<boolean> {
     const cleanup = () => {
       triggerCountdownFn = null;
       cancelCountdownFn = null;
+      countdownReady = false;
       setCountdown(null);
     };
 
@@ -193,13 +197,17 @@ function runCountdown(seconds: number): Promise<boolean> {
       }
     };
 
-    triggerCountdownFn = () => {
+    const start = () => {
       if (finished || started) return;
       started = true;
+      countdownReady = false;
       triggerCountdownFn = null;
       setCountdown(remaining);
       timer = setTimeout(step, 1000);
     };
+
+    triggerCountdownFn = start;
+    if (countdownReady) start();
   });
 }
 
@@ -316,6 +324,8 @@ export function getCameraStats(): CameraStats | null {
   return hands?.getStats() ?? null;
 }
 
+let listedSongs: SongEntry[] = [];
+
 export async function listSongs(): Promise<SongEntry[]> {
   const ids = await getJSON<unknown>('songs/index.json');
   if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) {
@@ -329,16 +339,20 @@ export async function listSongs(): Promise<SongEntry[]> {
     if (result.status === 'fulfilled') out.push(result.value.song);
     else console.warn('Nivel incompatible:', result.reason instanceof Error ? result.reason.message : result.reason);
   });
+  listedSongs = out;
   return out;
 }
 
 export async function startGame(opts: StartGameOptions): Promise<GameResult> {
   if (run || starting) throw new Error('Ya hay una partida en curso');
   starting = true;
+  countdownReady = false;
 
   try {
     return await launch(opts);
   } finally {
+    cancelCountdownFn = null;
+    countdownReady = false;
     starting = false;
   }
 }
@@ -351,35 +365,50 @@ async function launch({ songId, speed = 1, latency = 60, audioOffset = 0, sens =
     hands.setFingerRange(sens / 1.2);
   }
 
-  const [{ song, chart }, lyrics] = await Promise.all([
-    loadLevel(songId),
-    getLrcText(songId).catch(() => null),
-  ]);
+  let cancelled = false;
+  const loadingCancelled = new Promise<null>((resolve) => {
+    cancelCountdownFn = () => {
+      cancelled = true;
+      countdownReady = false;
+      resolve(null);
+    };
+  });
+  const lyricsPending = getLrcText(songId).catch(() => null);
+  const levelPending = loadLevel(songId);
+  const quitResult = (song: SongEntry): GameResult => ({
+    songId: song.id,
+    diff: song.difficulty,
+    mode: 'melody',
+    score: 0,
+    maxCombo: 0,
+    counts: { perfect: 0, great: 0, good: 0, miss: 0 },
+    accuracy: 0,
+    rank: 'F',
+    failed: false,
+    quit: true,
+  });
+  const level = await Promise.race([levelPending, loadingCancelled]);
+  if (!level) {
+    const listed = listedSongs.find((entry) => entry.id === songId);
+    return quitResult(listed ?? (await levelPending).song);
+  }
+  const { song, chart } = level;
+
   const built = buildMelodyChart({ bpm: song.bpm, offset: song.offset }, chart);
   const melodyItems = built.items;
   const chartEnd = (melodyItems.at(-1)?.endT ?? 0) + 2;
 
   actx = audioEngine.ensureContext();
   if (!actx) throw new Error('Audio no disponible');
-  await actx.resume();
+  await Promise.race([actx.resume(), loadingCancelled]);
+  if (cancelled) return quitResult(song);
 
-  const buffer = await audioEngine.loadBuffer(`songs/${songId}/${song.audio}`);
-
-  const completedCountdown = await runCountdown(COUNTDOWN_SECONDS);
-  if (!completedCountdown) {
-    return {
-      songId: song.id,
-      diff: song.difficulty,
-      mode: 'melody',
-      score: 0,
-      maxCombo: 0,
-      counts: { perfect: 0, great: 0, good: 0, miss: 0 },
-      accuracy: 0,
-      rank: 'F',
-      failed: false,
-      quit: true,
-    };
-  }
+  const loaded = await Promise.race([
+    Promise.all([audioEngine.loadBuffer(`songs/${songId}/${song.audio}`), lyricsPending]),
+    loadingCancelled,
+  ]);
+  if (!loaded || !(await runCountdown(COUNTDOWN_SECONDS))) return quitResult(song);
+  const [buffer, lyrics] = loaded;
 
   const scheduledStart = actx.currentTime + START_LEAD_S;
 
@@ -493,6 +522,12 @@ function stopGame(quit: boolean): void {
   current.resolve(result);
 }
 
+function keyboardHand(code: string): HandSide | undefined {
+  if (code === 'KeyW' || code === 'KeyS') return 'left';
+  if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'KeyI' || code === 'KeyK') return 'right';
+  return MELODY_PRESET_KEYS[code]?.[0];
+}
+
 addEventListener('keydown', (e: KeyboardEvent) => {
   if (e.code === 'Escape' && cancelCountdownFn) {
     e.stopImmediatePropagation();
@@ -508,22 +543,19 @@ addEventListener('keydown', (e: KeyboardEvent) => {
     return;
   }
 
+  const hand = keyboardHand(e.code);
+  if (!hand) return;
   run.kbKeys.add(e.code);
-  if (e.code === 'KeyW' || e.code === 'KeyS') run.kbFingers.left.active = true;
-  if (e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'KeyI' || e.code === 'KeyK') {
-    e.preventDefault();
-    run.kbFingers.right.active = true;
-  }
-
+  run.kbFingers[hand].active = true;
   const preset = MELODY_PRESET_KEYS[e.code];
-  if (preset) {
-    run.kbFingers[preset[0]].active = true;
-    run.kbFingers[preset[0]].pitch = preset[1];
-  }
+  if (preset) run.kbFingers[hand].pitch = preset[1];
+  else if (hand === 'right') e.preventDefault();
 });
 
 addEventListener('keyup', (e: KeyboardEvent) => {
-  run?.kbKeys.delete(e.code);
+  if (!run || !run.kbKeys.delete(e.code)) return;
+  const hand = keyboardHand(e.code);
+  if (hand) run.kbFingers[hand].active = [...run.kbKeys].some((code) => keyboardHand(code) === hand);
 });
 
 function getMelodyFingers(dt: number): Partial<Record<HandSide, MelodyCursorFinger>> {

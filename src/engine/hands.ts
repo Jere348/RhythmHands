@@ -207,13 +207,15 @@ export class Hands {
   async initModel(): Promise<void> {
     if (this.workerReady) return this.workerReady;
 
+    let worker: Worker | null = null;
     this.workerReady = withTimeout(new Promise<void>((resolve, reject) => {
       // The literal `new Worker(new URL(...))` form is what lets Vite bundle the worker.
-      const worker = new Worker(new URL('./hands.worker.ts', import.meta.url), { name: 'hands-landmarker' });
-      this.worker = worker;
+      const w = new Worker(new URL('./hands.worker.ts', import.meta.url), { name: 'hands-landmarker' });
+      worker = w;
+      this.worker = w;
 
-      worker.onmessage = (e: MessageEvent<FromWorker>) => {
-        if (this.worker !== worker) return; // ignore a terminated worker's late messages
+      w.onmessage = (e: MessageEvent<FromWorker>) => {
+        if (this.worker !== w) return; // ignore a terminated worker's late messages
         const m = e.data;
         if (m.type === 'ready') {
           this.modelReady = true;
@@ -236,8 +238,8 @@ export class Hands {
         }
       };
 
-      worker.onerror = (e) => {
-        if (this.worker !== worker) return;
+      w.onerror = (e) => {
+        if (this.worker !== w) return;
         const err = new Error(e.message || 'Hands worker crashed');
         console.error('[hands] worker error:', e);
         if (!this.modelReady) reject(err);
@@ -251,10 +253,11 @@ export class Hands {
         delegate: this.forceCpu ? 'CPU' : readDelegatePref(),
         roi: readRoiPref(),
       });
-    }).catch((err) => {
-      this.disposeWorker();
+    }), INIT_TIMEOUT_MS, 'Cargar el modelo').catch((err) => {
+      if (this.worker === worker) this.disposeWorker();
+      else worker?.terminate();
       throw err;
-    }), INIT_TIMEOUT_MS, 'Cargar el modelo');
+    });
 
     return this.workerReady;
   }
@@ -456,8 +459,11 @@ export class Hands {
     track.addEventListener('ended', () => {
       clearMuteTimer();
       if (seq !== this.switchSeq) return;
+      this.switchSeq++;
       this.ready = false;
       this.inFlight = false;
+      this.fingerTracker.reset();
+      this.fingers = this.fingerTracker.update([], 0, this.mirror);
       this.onStreamStatus?.({ state: 'disconnected', message: 'Cámara desconectada.' });
     });
 

@@ -57,4 +57,4 @@ jobs:
             **Linux:** descarga el `.AppImage`, dale permiso de ejecución y ábrelo (necesita `libfuse2`).
             **Windows:** descarga el `.exe` y ábrelo; es portable, no se instala.
 
-            La música no viene incluida: pon `audio.mp3` dentro de `songs/beethoven-virus/` en la carpeta que se crea junto al ejecutable.
+            Incluye la canción **Massive** (VTEMO). Para añadir otras, crea una carpeta en `songs/` (junto al ejecutable) con `song.json`, `chart.json`, `cover.png` y `audio.mp3`, y añade su nombre a `songs/index.json`.

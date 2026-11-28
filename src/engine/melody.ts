@@ -263,8 +263,9 @@ export function evaluateMelodyFrame(
       for (const tk of item.ticks) {
         if (tk.state !== 'pending') continue;
         if (evalTime < tk.t) break;
-        const dist = active ? Math.abs(finger!.pitch - tk.pitch) : 1;
-        const rating = ratePitchDistance(dist);
+        const rating = active && evalTime - tk.t <= MELODY_TIME.late
+          ? ratePitchDistance(Math.abs(finger!.pitch - tk.pitch))
+          : null;
         if (rating) {
           tk.state = 'hit';
           tk.rating = rating;

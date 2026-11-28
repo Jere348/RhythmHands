@@ -7,6 +7,7 @@
   import { app, LAUNCH_TIMING, type ScreenName } from "./stores/app.svelte.ts";
 
   import BentoGridBackground from "./components/ui/BentoGridBackground.svelte";
+  import Button from "./components/ui/Button.svelte";
   import GameScreen from "./components/screens/GameScreen.svelte";
 
   import TitleScreen from "./components/screens/TitleScreen.svelte";
@@ -16,12 +17,11 @@
   import ResultsScreen from "./components/screens/ResultsScreen.svelte";
 
   type MainMenuAction =
-    | Exclude<ScreenName, "title" | "main" | "results">
+    | Exclude<ScreenName, "title" | "main" | "howto" | "results">
     | "quit";
 
   const MAIN_MENU_ACTIONS: readonly MainMenuAction[] = [
     "songs",
-    "howto",
     "settings",
     "quit",
   ];
@@ -88,6 +88,11 @@
   function handleKeydown(e: KeyboardEvent): void {
     handleFirstGesture();
 
+    if (e.code === "KeyM" && !e.repeat) {
+      app.toggleAudio();
+      return;
+    }
+
     if (app.isGameRunning) {
       if (e.key === "Enter" || e.key === " ") e.preventDefault();
       return;
@@ -141,7 +146,7 @@
       return;
     }
 
-    if (app.screen === "howto" || app.screen === "settings") {
+    if (app.screen === "settings") {
       if (e.key === "Escape") {
         e.preventDefault();
         app.showScreen("main", "back");
@@ -223,6 +228,20 @@
     {:else if app.screen === "results"}
       <ResultsScreen />
     {/if}
+    <div class="audio-toggle">
+      <Button
+        variant="back"
+        icon={app.audioMuted ? "mute" : "volume"}
+        iconSize={18}
+        ariaLabel={app.audioMuted ? "Activar sonido (M)" : "Silenciar (M)"}
+        title={app.audioMuted ? "Activar sonido (M)" : "Silenciar (M)"}
+        aria-pressed={app.audioMuted}
+        onclick={(e) => {
+          e.stopPropagation();
+          app.toggleAudio();
+        }}
+      />
+    </div>
   </div>
 {/if}
 
@@ -248,6 +267,13 @@
     z-index: 10;
     display: flex;
     flex-direction: column;
+  }
+
+  .audio-toggle {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 20;
   }
 
   #game-root {

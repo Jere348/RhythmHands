@@ -254,6 +254,10 @@ class AppStore {
     this.audioMuted = audioEngine.isMuted();
   }
 
+  toggleAudio(): void {
+    this.audioMuted = audioEngine.toggleMute();
+  }
+
   showScreen(name: ScreenName, sound: SfxName | '' | null = 'confirm'): void {
     audioEngine.unlock();
     if (sound) audioEngine.playSfx(sound);

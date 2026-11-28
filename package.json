@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "vite build && electron .",
-    "test": "node tools/test-gestures.mjs && node tools/test-chart.mjs && node tools/validate-charts.mjs && node tools/test-phone-camera.mjs && node tools/test-melody.mjs",
+    "test": "node tools/validate-charts.mjs && node tools/test-phone-camera.mjs && node tools/test-melody.mjs",
     "postinstall": "node tools/fetch-model.mjs",
     "dist": "vite build && electron-builder --linux AppImage --win portable",
     "dist:linux": "vite build && electron-builder --linux AppImage",

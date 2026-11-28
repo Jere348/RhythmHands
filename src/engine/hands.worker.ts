@@ -23,6 +23,7 @@ let roiCtx: OffscreenCanvasRenderingContext2D | null = null;
 
 let lastTs = 0;
 let roiFrameCounter = 0;
+let roiAttemptCounter = 0;
 let roiLastHit: Record<HandSide, number> = { left: -1e9, right: -1e9 };
 let roiVariant: Record<HandSide, number> = { left: 0, right: 0 };
 
@@ -156,10 +157,11 @@ function rescueMissingHands(
     roiFrameCounter++;
     const side: HandSide = missing.length === 1
         ? missing[0]!
-        : (roiFrameCounter % 2 === 0 ? 'left' : 'right');
+        : (roiAttemptCounter % 2 === 0 ? 'left' : 'right');
     const stride = now - roiLastHit[side] < 600 ? 2 : 4;
     if (roiFrameCounter % stride !== 0) return rawHands;
 
+    if (missing.length === 2) roiAttemptCounter++;
     const found = detectMissingSideROI(source, srcW, srcH, side, roiVariant[side]);
     if (found?.lm) {
         const tipX = found.lm[8]!.x;
@@ -215,6 +217,7 @@ ctx.onmessage = (e) => {
             break;
         case 'reset':
             roiFrameCounter = 0;
+            roiAttemptCounter = 0;
             roiLastHit = { left: -1e9, right: -1e9 };
             roiVariant = { left: 0, right: 0 };
             break;

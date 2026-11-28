@@ -1,6 +1,6 @@
 const { app, BrowserWindow, ipcMain, net, protocol, session } = require('electron');
 const path = require('node:path');
-const { cp, lstat, mkdir, mkdtemp, realpath, rm } = require('node:fs/promises');
+const { cp, lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
 const { PhoneCameraBridge } = require('./phone-camera.cjs');
 
@@ -76,10 +76,25 @@ async function resolveSongsDir() {
     // Test actual writes (including read-only mounts), not just permission bits.
     const probe = await mkdtemp(path.join(directory, '.rhythmhands-write-'));
     await rm(probe, { recursive: true });
-    if (!exists) {
-      await cp(bundledSongs, directory, { recursive: true, force: false, errorOnExist: false });
-    }
+    // Always add missing bundled files (never overwriting the player's), so upgrading
+    // over an older songs folder still gets the new bundled songs.
+    await cp(bundledSongs, directory, { recursive: true, force: false, errorOnExist: false });
+    if (exists) await mergeSongIndex(path.join(bundledSongs, 'index.json'), path.join(directory, 'index.json'));
     return directory;
+  }
+
+  async function mergeSongIndex(bundledIndex, userIndex) {
+    const readIds = async (file) => {
+      try {
+        const ids = JSON.parse(await readFile(file, 'utf8'));
+        return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
+      } catch {
+        return [];
+      }
+    };
+    const current = await readIds(userIndex);
+    const missing = (await readIds(bundledIndex)).filter((id) => !current.includes(id));
+    if (missing.length) await writeFile(userIndex, JSON.stringify([...current, ...missing], null, 2) + '\n');
   }
 
   try {
@@ -204,7 +219,7 @@ app.whenReady().then(async () => {
       event.preventDefault();
       if (!input.isAutoRepeat) win.setFullScreen(!win.isFullScreen());
     }
-    if (input.type === 'keyDown' && input.key === 'F12' && !input.isAutoRepeat) {
+    if (!app.isPackaged && input.type === 'keyDown' && input.key === 'F12' && !input.isAutoRepeat) {
       event.preventDefault();
       win.webContents.toggleDevTools();
     }

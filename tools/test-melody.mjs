@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FingerTracker, computeFingerPitch, OneEuroFilter } from '../src/engine/fingers.js';
+import { FingerTracker, computeFingerPitch, OneEuroFilter } from '../src/engine/fingers.ts';
 import {
   buildMelodyChart,
-  convertClassicToMelody,
   evaluateMelodyFrame,
   sampleRibbonPitch,
-} from '../src/engine/melody.js';
+} from '../src/engine/melody.ts';
+import { parseChart, parseSongMeta, SONG_FILES } from '../src/engine/level.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -118,34 +118,50 @@ function makeHandLm(rawX, tipY, mcpY = tipY) {
   assert.ok(hits.every((e) => e.rating === 'perfect'), `expected all perfect, got ${hits.map((e) => e.rating)}`);
 }
 
-// 5. Classic-to-melody automatic converter + Beethoven Virus melody charts validation
+// 5. All songs in songs/index.json pass level.ts parsers and build melody items for both hands
 {
-  const songDir = path.resolve(__dirname, '../songs/beethoven-virus');
-  const song = JSON.parse(fs.readFileSync(path.join(songDir, 'song.json'), 'utf8'));
+  const songsDir = path.resolve(__dirname, '../songs');
+  const songIds = JSON.parse(fs.readFileSync(path.join(songsDir, 'index.json'), 'utf8'));
+  assert.ok(Array.isArray(songIds) && songIds.length > 0, 'songs/index.json must list at least one song');
 
-  // Classic fallback works
-  const classicNormal = JSON.parse(fs.readFileSync(path.join(songDir, song.charts.normal), 'utf8'));
-  const converted = convertClassicToMelody(song, classicNormal);
-  assert.ok(converted.items.length > 100, 'classic conversion produces melody items');
+  for (const songId of songIds) {
+    const songDir = path.join(songsDir, songId);
+    const metaPath = path.join(songDir, SONG_FILES.meta);
+    const chartPath = path.join(songDir, SONG_FILES.chart);
+    assert.ok(fs.existsSync(metaPath), `${songId}: missing ${SONG_FILES.meta}`);
+    assert.ok(fs.existsSync(chartPath), `${songId}: missing ${SONG_FILES.chart}`);
 
-  // All three authored Beethoven Virus melody charts load cleanly and have both hands + ribbons & orbs
-  for (const diff of ['easy', 'normal', 'hard']) {
-    const file = song.melodyCharts?.[diff];
-    assert.ok(file, `song.json should define melodyCharts.${diff}`);
-    const chart = JSON.parse(fs.readFileSync(path.join(songDir, file), 'utf8'));
-    const built = buildMelodyChart(song, chart);
+    const rawMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    const rawChart = JSON.parse(fs.readFileSync(chartPath, 'utf8'));
+    const meta = parseSongMeta(rawMeta);
+    const chart = parseChart(rawChart);
+
+    const built = buildMelodyChart(meta, chart);
+    assert.ok(built.items.length > 0, `${songId}: chart produced no melody items`);
+    assert.ok(built.totalJudgements > 0, `${songId}: chart produced no judgements`);
+
     const hasLeft = built.items.some((i) => i.hand === 'left');
     const hasRight = built.items.some((i) => i.hand === 'right');
-    const hasRibbon = built.items.some((i) => i.kind === 'ribbon');
-    const hasOrb = built.items.some((i) => i.kind === 'orb');
-    assert.ok(hasLeft && hasRight && hasRibbon && hasOrb, `${diff} melody chart incomplete`);
+    assert.ok(hasLeft && hasRight, `${songId}: melody chart must have items for both hands`);
+
     for (const item of built.items) {
-      assert.ok(item.pitch >= 0.05 && item.pitch <= 0.95, `pitch out of bounds in ${diff}`);
+      assert.ok(item.pitch >= 0.05 && item.pitch <= 0.95, `${songId}: pitch out of bounds (${item.pitch})`);
       if (item.kind === 'ribbon') {
-        assert.ok(item.endT > item.t, `ribbon duration must be positive in ${diff}`);
+        assert.ok(item.endT > item.t, `${songId}: ribbon duration must be positive`);
       }
     }
   }
+}
+
+// 6. A stalled frame only scores ribbon ticks within the late window
+{
+  const { items } = buildMelodyChart({ bpm: 120 }, {
+    notes: [{ kind: 'ribbon', points: [[2, 0.5], [7, 0.5]] }],
+  });
+  const fingers = { left: { active: true, pitch: 0.5 } };
+  evaluateMelodyFrame(items, 1, fingers);
+  const events = evaluateMelodyFrame(items, 3.5, fingers);
+  assert.deepEqual(events.map((e) => e.rating), [...Array(9).fill('miss'), 'perfect']);
 }
 
 console.log('melody: all checks passed');

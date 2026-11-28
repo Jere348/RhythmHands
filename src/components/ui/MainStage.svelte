@@ -18,6 +18,19 @@
     const ORB_R = 18;
     const FX_LIFE = 0.7;
 
+    // Minimum elapsed seconds between samples used to estimate finger velocity.
+    const FINGER_MIN_SAMPLE_DT = 1 / 240;
+    // Maximum pitch-units/sec velocity to keep outliers from flinging the indicator.
+    const FINGER_MAX_VEL = 4.0;
+    // Default sample interval (seconds) used before two distinct samples are observed.
+    const FINGER_DEFAULT_SAMPLE_DT = 1 / 30;
+    // Multiplier on observed sample interval capping forward extrapolation.
+    const FINGER_PREDICT_INTERVAL_MULT = 1.5;
+    // Hard cap (seconds) on forward extrapolation so stalled feeds never drift far.
+    const FINGER_MAX_PREDICT_SEC = 0.12;
+    // Exponential smoothing time constant (seconds) for the drawn finger indicator.
+    const FINGER_SMOOTH_TAU = 0.04;
+
     const SIDE_COLOR: Record<HandSide, number> = {
         left: 0x24e0ff,
         right: 0xff2e55,
@@ -43,6 +56,14 @@
         strength: number;
     }
 
+    interface FingerDisplayState {
+        displayedPitch: number;
+        lastSample: number;
+        lastSampleTime: number;
+        sampleInterval: number;
+        velocity: number;
+    }
+
     let host: HTMLDivElement;
     let app: Application | null = null;
     let leftGlowLayer: Graphics;
@@ -55,9 +76,18 @@
     let run: StageRun | null = null;
     let fx: Fx[] = [];
     let glowSpots: LineGlowSpot[] = [];
+    let fingerDisplay: Record<HandSide, FingerDisplayState | null> = {
+        left: null,
+        right: null,
+    };
 
     const yOf = (pitch: number, h: number): number =>
         PAD + (1 - pitch) * (h - PAD * 2);
+
+    function resetFingerDisplay(): void {
+        fingerDisplay.left = null;
+        fingerDisplay.right = null;
+    }
 
     function clearFx(): void {
         for (const f of fx) f.label.destroy();
@@ -146,12 +176,14 @@
 
     export function start(nextRun: StageRun): void {
         run = nextRun;
+        resetFingerDisplay();
         clearFx();
     }
 
     export function stop(): void {
         run = null;
         glowSpots = [];
+        resetFingerDisplay();
         clearFx();
         leftGlowLayer?.clear();
         rightGlowLayer?.clear();
@@ -207,7 +239,7 @@
 
         for (const item of run.melodyItems) {
             const dtStart = item.t - now;
-            if (dtStart > windowSec) continue;
+            if (dtStart > windowSec) break;
             if (item.endT - now < -0.5) continue;
 
             const side = item.hand;
@@ -295,11 +327,62 @@
 
         drawJudgementLineGlows(w, glowSpots);
 
+        const sampleNow = performance.now() * 0.001;
+        const smoothAlpha = dt > 0 ? 1 - Math.exp(-dt / FINGER_SMOOTH_TAU) : 0;
+
         for (const side of ["left", "right"] as const) {
             const f = fingers[side];
-            if (!f?.active) continue;
+            if (!f?.active) {
+                fingerDisplay[side] = null;
+                continue;
+            }
+
+            let state = fingerDisplay[side];
+            if (!state) {
+                const snapped = Math.max(0, Math.min(1, f.pitch));
+                state = {
+                    displayedPitch: snapped,
+                    lastSample: f.pitch,
+                    lastSampleTime: sampleNow,
+                    sampleInterval: FINGER_DEFAULT_SAMPLE_DT,
+                    velocity: 0,
+                };
+                fingerDisplay[side] = state;
+            } else {
+                if (f.pitch !== state.lastSample) {
+                    const sampleDt = Math.max(
+                        sampleNow - state.lastSampleTime,
+                        FINGER_MIN_SAMPLE_DT,
+                    );
+                    const rawVel = (f.pitch - state.lastSample) / sampleDt;
+                    state.velocity = Math.max(
+                        -FINGER_MAX_VEL,
+                        Math.min(FINGER_MAX_VEL, rawVel),
+                    );
+                    state.sampleInterval = sampleDt;
+                    state.lastSample = f.pitch;
+                    state.lastSampleTime = sampleNow;
+                }
+
+                const timeSinceSample = Math.max(
+                    0,
+                    sampleNow - state.lastSampleTime,
+                );
+                const horizon = Math.min(
+                    timeSinceSample,
+                    state.sampleInterval * FINGER_PREDICT_INTERVAL_MULT,
+                    FINGER_MAX_PREDICT_SEC,
+                );
+                const target = Math.max(
+                    0,
+                    Math.min(1, state.lastSample + state.velocity * horizon),
+                );
+                state.displayedPitch +=
+                    (target - state.displayedPitch) * smoothAlpha;
+            }
+
             const hx = hitXFor(side, w);
-            const y = yOf(f.pitch, h);
+            const y = yOf(state.displayedPitch, h);
             overlayLayer.circle(hx, y, 16).fill({
                 color: SIDE_COLOR[side],
                 alpha: 0.25,
