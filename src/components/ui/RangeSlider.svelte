@@ -6,7 +6,7 @@
     min = 0,
     max = 100,
     step = 1,
-    displayValue = '',
+    displayValue = "",
     oninput = () => {},
   } = $props();
 </script>
@@ -44,7 +44,6 @@
     font-family: var(--font-display);
     font-size: 1.15rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
   }
 
   .setting-output {
@@ -54,7 +53,7 @@
     color: var(--gold);
   }
 
-  input[type='range'] {
+  input[type="range"] {
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
@@ -65,7 +64,7 @@
     cursor: pointer;
   }
 
-  input[type='range']::-webkit-slider-thumb {
+  input[type="range"]::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     width: var(--slider-thumb-size);
@@ -74,10 +73,12 @@
     background: var(--cyan);
     border: 2px solid #ffffff;
     cursor: pointer;
-    transition: transform var(--dur-fast) ease, background var(--dur-fast) ease;
+    transition:
+      transform var(--dur-fast) ease,
+      background var(--dur-fast) ease;
   }
 
-  input[type='range']::-webkit-slider-thumb:hover {
+  input[type="range"]::-webkit-slider-thumb:hover {
     transform: scale(1.16);
     background: var(--gold);
   }

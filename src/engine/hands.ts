@@ -1,0 +1,436 @@
+import { FingerTracker, type FingersState } from './fingers.ts';
+import type { DelegatePref, FromWorker, ResultMsg, ToWorker } from './hands-protocol.ts';
+
+export type TargetFpsOption = 'max' | 240 | 120 | 60 | 30 | number;
+
+export interface CameraConfig {
+  deviceId: string;
+  targetFps: TargetFpsOption;
+  mirror: boolean;
+}
+
+export interface CameraStats {
+  deviceLabel: string;
+  width: number;
+  height: number;
+  delegate: 'GPU' | 'CPU' | '';
+  fps: number;
+  ms: number;
+  cameraFps: number | null;
+  requestedFps: number | null;
+  exposureMs: number | null;
+}
+
+export interface HandsOptions {
+  onStreamStatus?: (status: unknown) => void;
+}
+
+export interface ConfigureCameraResult {
+  cancelled?: boolean;
+  stats?: CameraStats;
+  stream?: MediaStream | null;
+}
+
+const baseHref = typeof document !== 'undefined' ? document.baseURI : import.meta.url;
+const WASM = new URL('node_modules/@mediapipe/tasks-vision/wasm', baseHref).href;
+const MODEL = new URL('assets/models/hand_landmarker.task', baseHref).href;
+const BASE_VIDEO_SIZE: MediaTrackConstraints = {
+  width: { min: 480, ideal: 640, max: 1280 },
+  height: { min: 270, ideal: 480, max: 720 },
+};
+
+export const DEFAULT_CAMERA_CONFIG: Readonly<CameraConfig> = {
+  deviceId: '',
+  targetFps: 'max',
+  mirror: true,
+};
+
+// Quick A/B switches without rebuilding, e.g. in the console:
+//   localStorage.setItem('rh-delegate', 'CPU'); localStorage.setItem('rh-roi', 'off'); location.reload()
+function readDelegatePref(): DelegatePref {
+  try {
+    const v = localStorage.getItem('rh-delegate')?.toUpperCase();
+    return v === 'GPU' || v === 'CPU' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+function readRoiPref(): boolean {
+  try {
+    return localStorage.getItem('rh-roi') !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function desiredFpsValue(targetFps: TargetFpsOption, capMax: number): number {
+  if (targetFps === 'max' || !Number.isFinite(Number(targetFps)) || Number(targetFps) <= 0) {
+    return capMax >= 60 ? capMax : Math.max(60, capMax || 120);
+  }
+  const n = Number(targetFps);
+  return capMax ? Math.min(n, capMax) : n;
+}
+
+async function tuneWebcamTrack(track: MediaStreamTrack, targetFps: TargetFpsOption = 'max'): Promise<MediaTrackSettings> {
+  const capabilities = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & {
+    frameRate?: { max?: number };
+  };
+  const initial = track.getSettings?.() ?? {};
+  const capMax = capabilities.frameRate?.max || 0;
+  const wantFps = desiredFpsValue(targetFps, capMax);
+
+  const sizeProfiles: MediaTrackConstraints[] = [
+    { width: { ideal: 640, max: 1280 }, height: { ideal: 480, max: 720 } },
+    { width: { ideal: 1280 }, height: { ideal: 720 } },
+    { width: { ideal: 640 }, height: { ideal: 360 } },
+  ];
+
+  const minFps = wantFps >= 60 && capMax >= 55 ? Math.min(55, wantFps) : undefined;
+  let best = initial;
+
+  for (const size of sizeProfiles) {
+    for (const fpsConstraint of [
+      minFps ? { ideal: wantFps, min: minFps } : { ideal: wantFps },
+      { ideal: wantFps },
+    ]) {
+      try {
+        await track.applyConstraints({ ...size, frameRate: fpsConstraint });
+        const cur = track.getSettings?.() ?? initial;
+        if ((cur.frameRate || 0) >= (best.frameRate || 0)) best = cur;
+        if ((cur.frameRate || 0) >= wantFps - 2) return track.getSettings?.() ?? best;
+        break;
+      } catch { }
+    }
+  }
+
+  return track.getSettings?.() ?? best;
+}
+
+export class Hands {
+  private readonly video: HTMLVideoElement;
+  private readonly onStreamStatus?: (status: unknown) => void;
+  private readonly fingerTracker = new FingerTracker();
+
+  fingers: FingersState;
+  mirror = true;
+  ready = false;
+  stats: CameraStats = {
+    deviceLabel: '',
+    width: 0,
+    height: 0,
+    delegate: '',
+    fps: 0,
+    ms: 0,
+    cameraFps: null,
+    requestedFps: null,
+    exposureMs: null,
+  };
+
+  // --- inference worker ---
+  private worker: Worker | null = null;
+  private workerReady: Promise<void> | null = null;
+  private modelReady = false;
+  /** Only one frame is ever in flight; camera frames that arrive meanwhile are dropped, never queued. */
+  private inFlight = false;
+
+  private frames: number[] = [];
+  private webcamFrames: number[] = [];
+  private msAvg = 0;
+  private lastVideoTime = -1;
+  private vfcId: number | null = null;
+  private switchSeq = 0;
+  private activeConfig: CameraConfig = { ...DEFAULT_CAMERA_CONFIG };
+
+  private dbg = { detect: 0, rescue: 0, lag: 0, n: 0, skipped: 0 };
+  private dbgLast = 0;
+
+  constructor(video: HTMLVideoElement, { onStreamStatus }: HandsOptions = {}) {
+    this.video = video;
+    this.onStreamStatus = onStreamStatus;
+    this.fingers = this.fingerTracker.update([], 0, this.mirror);
+  }
+
+  get speed(): number {
+    return this.fingerTracker.rangeScale * 1.2;
+  }
+
+  set speed(v: number) {
+    this.fingerTracker.rangeScale = v / 1.2;
+  }
+
+  setMirror(mirror: boolean): void {
+    this.mirror = Boolean(mirror);
+  }
+
+  setFingerRange(scale: number): void {
+    this.fingerTracker.rangeScale = scale;
+  }
+
+  getStream(): MediaStream | null {
+    return (this.video.srcObject as MediaStream | null) ?? null;
+  }
+
+  getStats(): CameraStats {
+    return { ...this.stats };
+  }
+
+  private send(msg: ToWorker, transfer: Transferable[] = []): void {
+    this.worker?.postMessage(msg, transfer);
+  }
+
+  async initModel(): Promise<void> {
+    if (this.workerReady) return this.workerReady;
+
+    this.workerReady = new Promise<void>((resolve, reject) => {
+      // The literal `new Worker(new URL(...))` form is what lets Vite bundle the worker.
+      const worker = new Worker(new URL('./hands.worker.ts', import.meta.url), { name: 'hands-landmarker' });
+      this.worker = worker;
+
+      worker.onmessage = (e: MessageEvent<FromWorker>) => {
+        const m = e.data;
+        if (m.type === 'ready') {
+          this.stats.delegate = m.delegate;
+          this.modelReady = true;
+          console.info(`[hands] worker ready · delegate=${m.delegate} · roi=${m.roi}`);
+          resolve();
+        } else if (m.type === 'result') {
+          this.onWorkerResult(m);
+        } else if (m.type === 'error') {
+          if (!this.modelReady) {
+            reject(new Error(m.message));
+          } else {
+            console.warn('[hands] worker frame error:', m.message);
+            if (m.seq === this.switchSeq) this.inFlight = false;
+          }
+        }
+      };
+
+      worker.onerror = (e) => {
+        const err = new Error(e.message || 'Hands worker crashed');
+        console.error('[hands] worker error:', e);
+        if (!this.modelReady) reject(err);
+        else this.inFlight = false;
+      };
+
+      this.send({
+        type: 'init',
+        wasmUrl: WASM,
+        modelUrl: MODEL,
+        delegate: readDelegatePref(),
+        roi: readRoiPref(),
+      });
+    }).catch((err) => {
+      this.disposeWorker();
+      throw err;
+    });
+
+    return this.workerReady;
+  }
+
+  private disposeWorker(): void {
+    this.worker?.terminate();
+    this.worker = null;
+    this.workerReady = null;
+    this.modelReady = false;
+    this.inFlight = false;
+  }
+
+  /** Call when the whole Hands instance is no longer needed. */
+  dispose(): void {
+    void this.stopVideoSource();
+    this.disposeWorker();
+  }
+
+  async stopVideoSource(): Promise<void> {
+    this.ready = false;
+    this.inFlight = false;
+    this.frames = [];
+    this.webcamFrames = [];
+    this.stats.fps = 0;
+    this.stats.cameraFps = null;
+    this.stats.exposureMs = null;
+
+    if (this.vfcId != null && this.video.cancelVideoFrameCallback) {
+      try { this.video.cancelVideoFrameCallback(this.vfcId); } catch { }
+    }
+    this.vfcId = null;
+
+    const oldStream = this.video.srcObject as MediaStream | null;
+    if (oldStream && typeof oldStream.getTracks === 'function') {
+      for (const track of oldStream.getTracks()) {
+        try { track.stop(); } catch { }
+      }
+    }
+    this.video.srcObject = null;
+    this.lastVideoTime = -1;
+    this.fingerTracker.reset();
+    this.fingers = this.fingerTracker.update([], 0, this.mirror);
+    this.send({ type: 'reset' });
+  }
+
+  async start(config: CameraConfig = DEFAULT_CAMERA_CONFIG): Promise<ConfigureCameraResult> {
+    return this.configureCamera(config);
+  }
+
+  async configureCamera(rawConfig: Partial<CameraConfig> = {}): Promise<ConfigureCameraResult> {
+    const config: CameraConfig = { ...DEFAULT_CAMERA_CONFIG, ...rawConfig };
+    const seq = ++this.switchSeq;
+    this.activeConfig = config;
+    this.mirror = config.mirror !== false;
+
+    await this.stopVideoSource();
+    if (seq !== this.switchSeq) return { cancelled: true };
+
+    await this.startWebcam(config, seq);
+    if (seq !== this.switchSeq) return { cancelled: true };
+
+    try {
+      await this.initModel();
+    } catch (err) {
+      // Don't leave the camera light on if the model failed to load.
+      if (seq === this.switchSeq) await this.stopVideoSource();
+      throw err;
+    }
+    if (seq !== this.switchSeq) return { cancelled: true };
+
+    this.ready = true;
+
+    if (this.video.requestVideoFrameCallback) {
+      const onFrame: VideoFrameRequestCallback = (now) => {
+        if (seq !== this.switchSeq) return;
+        this.vfcId = this.video.requestVideoFrameCallback(onFrame);
+        this.webcamFrames.push(now);
+        while (this.webcamFrames.length && now - this.webcamFrames[0]! > 1000) this.webcamFrames.shift();
+        this.pump(now);
+      };
+      this.vfcId = this.video.requestVideoFrameCallback(onFrame);
+    }
+
+    return { stats: this.getStats(), stream: this.getStream() };
+  }
+
+  private async startWebcam(config: CameraConfig, seq: number): Promise<void> {
+    const initialFps = config.targetFps === 'max' ? 120 : Number(config.targetFps) || 60;
+    const baseVideo: MediaTrackConstraints = { ...BASE_VIDEO_SIZE, frameRate: { ideal: initialFps } };
+
+    let stream: MediaStream | undefined;
+    if (config.deviceId) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { ...baseVideo, deviceId: { exact: config.deviceId } },
+          audio: false,
+        });
+      } catch (err) {
+        console.warn('Saved camera device not available, using default:', (err as Error).message);
+      }
+    }
+    if (!stream) {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', ...baseVideo },
+        audio: false,
+      });
+    }
+
+    if (seq !== this.switchSeq) {
+      for (const t of stream.getTracks()) t.stop();
+      return;
+    }
+
+    this.video.srcObject = stream;
+    const track = stream.getVideoTracks()[0]!;
+    track.addEventListener('ended', () => {
+      if (seq === this.switchSeq) this.onStreamStatus?.({ state: 'disconnected', message: 'Cámara desconectada.' });
+    });
+    const settings = await tuneWebcamTrack(track, config.targetFps);
+    if (seq !== this.switchSeq) return;
+
+    await this.video.play();
+    const extSettings = settings as MediaTrackSettings & { exposureTime?: number };
+    this.stats.deviceLabel = track.label || 'Webcam';
+    this.stats.width = settings.width || this.video.videoWidth || 0;
+    this.stats.height = settings.height || this.video.videoHeight || 0;
+    this.stats.cameraFps = settings.frameRate ?? null;
+    this.stats.requestedFps = config.targetFps === 'max' ? (settings.frameRate || 60) : Number(config.targetFps) || 60;
+    this.stats.exposureMs = typeof extSettings.exposureTime === 'number' && Number.isFinite(extSettings.exposureTime)
+      ? extSettings.exposureTime / 10
+      : null;
+  }
+
+  /** Fallback driver for browsers without requestVideoFrameCallback. */
+  tick(now: number): void {
+    if (
+      this.vfcId !== null
+      || !this.ready
+      || this.video.readyState < 2
+      || this.video.currentTime === this.lastVideoTime
+    ) {
+      return;
+    }
+    this.lastVideoTime = this.video.currentTime;
+    this.pump(now);
+  }
+
+  /** Grab the current video frame and hand it to the worker, unless it is still busy. */
+  private pump(now: number): void {
+    if (!this.ready || !this.modelReady || !this.worker) return;
+    if (this.inFlight) {
+      this.dbg.skipped++;
+      return;
+    }
+    const v = this.video;
+    if (v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
+
+    this.inFlight = true;
+    const seq = this.switchSeq;
+    createImageBitmap(v)
+      .then((bitmap) => {
+        if (seq !== this.switchSeq || !this.worker) {
+          bitmap.close();
+          return;
+        }
+        this.send({ type: 'frame', bitmap, ts: now, seq }, [bitmap]);
+      })
+      .catch((err) => {
+        if (seq === this.switchSeq) this.inFlight = false;
+        console.warn('[hands] createImageBitmap failed:', err);
+      });
+  }
+
+  private onWorkerResult(m: ResultMsg): void {
+    if (m.seq !== this.switchSeq) return; // stale result from a previous camera session
+    this.inFlight = false;
+
+    const done = performance.now();
+    this.stats.width = this.video.videoWidth || this.stats.width;
+    this.stats.height = this.video.videoHeight || this.stats.height;
+
+    // Capture time, not arrival time, so smoothing/velocity math isn't skewed by worker latency.
+    this.fingers = this.fingerTracker.update(m.hands, m.ts, this.mirror);
+
+    this.msAvg = this.msAvg * 0.9 + (m.detectMs + m.rescueMs) * 0.1;
+    this.frames.push(done);
+    while (this.frames.length && done - this.frames[0]! > 1000) this.frames.shift();
+    this.stats.fps = this.frames.length;
+    this.stats.ms = Math.round(this.msAvg);
+
+    if (this.webcamFrames.length > 0 && this.stats.cameraFps == null) {
+      this.stats.cameraFps = this.webcamFrames.length;
+    }
+
+    const d = this.dbg;
+    d.detect += m.detectMs;
+    d.rescue += m.rescueMs;
+    d.lag += done - m.ts;
+    d.n++;
+    if (done - this.dbgLast > 3000 && d.n) {
+      this.dbgLast = done;
+      console.info(
+        `[perf] n=${d.n} detect=${(d.detect / d.n).toFixed(1)}ms rescue=${(d.rescue / d.n).toFixed(1)}ms ` +
+        `lag(capture→result)=${(d.lag / d.n).toFixed(0)}ms skipped=${d.skipped} ` +
+        `cam=${this.webcamFrames.length}fps ${this.stats.delegate} ${this.stats.width}x${this.stats.height}`,
+      );
+      this.dbg = { detect: 0, rescue: 0, lag: 0, n: 0, skipped: 0 };
+    }
+  }
+}

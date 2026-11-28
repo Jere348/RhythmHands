@@ -1,11 +1,11 @@
 <script>
-  import Button from './Button.svelte';
+  import Button from "./Button.svelte";
 
-  let { title = '', backLabel = 'MENÚ', onback = () => {} } = $props();
+  let { title = "", backLabel = "MENÚ", onback = () => {} } = $props();
 </script>
 
 <div class="screen-header">
-  <Button variant="back" icon="back" iconSize={18} onclick={onback}>{backLabel}</Button>
+  <Button variant="back" icon="back" iconSize={18} onclick={onback}></Button>
   <h2 class="screen-title">{title}</h2>
 </div>
 
@@ -14,7 +14,16 @@
     display: flex;
     align-items: center;
     gap: 20px;
-    margin-bottom: 18px;
+    padding: 20px;
+    padding-inline: 30px;
+    width: 100%;
+    background: linear-gradient(
+      in oklab 180deg,
+      rgb(0 0 0 / 100%) 0%,
+      color-mix(in oklab, black 65%, transparent) 30%,
+      color-mix(in oklab, black 25%, transparent) 62%,
+      rgb(0 0 0 / 0%) 100%
+    );
   }
 
   .screen-title {
@@ -22,7 +31,5 @@
     font-family: var(--font-display);
     font-size: var(--screen-title-size);
     font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
   }
 </style>

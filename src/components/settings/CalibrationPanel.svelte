@@ -1,16 +1,12 @@
 <script>
-  import Button from '../ui/Button.svelte';
-  import RangeSlider from '../ui/RangeSlider.svelte';
-  import { app } from '../../stores/app.svelte.js';
+  import Button from "../ui/Button.svelte";
+  import RangeSlider from "../ui/RangeSlider.svelte";
+  import { app } from "../../stores/app.svelte.ts";
 
   let { ondone = () => {} } = $props();
 </script>
 
 <div class="settings-col settings-col-right">
-  <div class="col-head">
-    <span class="col-title">CALIBRACIÓN</span>
-  </div>
-
   <div class="settings-sliders">
     <RangeSlider
       id="set-speed"
@@ -20,18 +16,29 @@
       step={0.1}
       value={app.settings.speed}
       displayValue={`${Number(app.settings.speed).toFixed(1)}x`}
-      oninput={(v) => app.setCalibration('speed', v)}
+      oninput={(v) => app.setCalibration("speed", v)}
     />
 
     <RangeSlider
       id="set-latency"
-      label="Latencia"
+      label="Latencia de cámara"
       min={0}
       max={250}
       step={5}
       value={app.settings.latency}
       displayValue={`${Math.round(app.settings.latency)} ms`}
-      oninput={(v) => app.setCalibration('latency', v)}
+      oninput={(v) => app.setCalibration("latency", v)}
+    />
+
+    <RangeSlider
+      id="set-audio-offset"
+      label="Retardo de audio"
+      min={-200}
+      max={500}
+      step={5}
+      value={app.settings.audioOffset}
+      displayValue={`${Math.round(app.settings.audioOffset)} ms`}
+      oninput={(v) => app.setCalibration("audio", v)}
     />
 
     <RangeSlider
@@ -42,16 +49,17 @@
       step={0.1}
       value={app.settings.sens}
       displayValue={Number(app.settings.sens).toFixed(1)}
-      oninput={(v) => app.setCalibration('sens', v)}
+      oninput={(v) => app.setCalibration("sens", v)}
     />
   </div>
 
   <div class="settings-actions">
-    <Button id="btn-reset-settings" variant="secondary" onclick={() => app.resetSettings()}>
-      RESTAURAR
-    </Button>
-    <Button variant="primary" onclick={ondone}>
-      LISTO
+    <Button
+      id="btn-reset-settings"
+      variant="secondary"
+      onclick={() => app.resetSettings()}
+    >
+      Restaurar
     </Button>
   </div>
 </div>
@@ -62,24 +70,9 @@
     flex-direction: column;
     gap: 24px;
     padding: 18px 22px;
-    border-radius: var(--radius-xl);
     background: var(--surface-glass);
     border: 1px solid var(--line-soft);
     backdrop-filter: blur(var(--glass-blur-strong));
-  }
-
-  .col-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .col-title {
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    color: var(--text);
   }
 
   .settings-sliders {

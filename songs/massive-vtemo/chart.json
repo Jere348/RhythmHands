@@ -1,0 +1,3057 @@
+{
+  "mode": "melody",
+  "notes": [
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 0.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 0.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 1.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 1.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 2.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 2.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 3.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 3.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 4.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 4.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 5.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 5.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 6.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 6.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 7.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 7.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 8.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 8.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 9.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 9.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 10.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 10.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 11.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 11.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 12.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 12.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 13.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 13.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 14.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 14.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 15.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 15.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 16.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 16.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 17.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 17.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 18.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 18.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 19.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 19.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 20.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 20.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 21.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 21.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 22.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 22.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 23.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 23.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 24.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 24.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 25.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 25.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 26.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 26.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 27.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 27.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 28.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 28.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 29.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 29.5,
+      "pitch": 0.74
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 30.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 30.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 31.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 31.25,
+      "pitch": 0.32
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 32.625,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          33.5,
+          0.74
+        ],
+        [
+          34.25,
+          0.44
+        ],
+        [
+          35.75,
+          0.24
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          33.5,
+          0.74
+        ],
+        [
+          34.25,
+          0.44
+        ],
+        [
+          35.75,
+          0.24
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          36.75,
+          0.24
+        ],
+        [
+          37.25,
+          0.5
+        ],
+        [
+          37.75,
+          0.24
+        ],
+        [
+          38.375,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 36.75,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 37.75,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 38.75,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 38.75,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          39.625,
+          0
+        ],
+        [
+          40,
+          0.86
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 39.625,
+      "pitch": 0
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 39.75,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 39.875,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 40,
+      "pitch": 0.4
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 40.625,
+      "pitch": 0.86
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 40.625,
+      "pitch": 0.86
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 41.625,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 42.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 42.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 43.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 43.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          44.625,
+          0.24
+        ],
+        [
+          44.875,
+          0.48
+        ],
+        [
+          45.25,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          44.625,
+          0.24
+        ],
+        [
+          44.875,
+          0.48
+        ],
+        [
+          45.25,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 45.625,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 45.625,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 46.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 46.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          47.125,
+          0.24
+        ],
+        [
+          47.375,
+          0.32
+        ],
+        [
+          48,
+          0.86
+        ],
+        [
+          48.25,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          47.125,
+          0.24
+        ],
+        [
+          47.375,
+          0.32
+        ],
+        [
+          48,
+          0.86
+        ],
+        [
+          48.25,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 48.625,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 48.625,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          48.75,
+          0.14
+        ],
+        [
+          49.25,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          48.75,
+          0.14
+        ],
+        [
+          49.25,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          49.5,
+          0.5
+        ],
+        [
+          50.5,
+          0.32
+        ],
+        [
+          50.75,
+          0.74
+        ],
+        [
+          51.125,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          49.5,
+          0.5
+        ],
+        [
+          50.5,
+          0.32
+        ],
+        [
+          50.75,
+          0.74
+        ],
+        [
+          51.125,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          52.5,
+          0.24
+        ],
+        [
+          53,
+          0.5
+        ],
+        [
+          53.5,
+          0.24
+        ],
+        [
+          54.125,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 52.5,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 53.5,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 54.5,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 54.5,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          55.375,
+          0
+        ],
+        [
+          55.75,
+          0.86
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 55.375,
+      "pitch": 0
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 55.5,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 55.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 55.75,
+      "pitch": 0.4
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 56,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 56.375,
+      "pitch": 0.86
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 56.375,
+      "pitch": 0.86
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 57.375,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 58.375,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 58.375,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 59.375,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 59.375,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          60.5,
+          0.24
+        ],
+        [
+          60.75,
+          0.48
+        ],
+        [
+          61.125,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          60.5,
+          0.24
+        ],
+        [
+          60.75,
+          0.48
+        ],
+        [
+          61.125,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 61.5,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 61.5,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 62.5,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 62.5,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 62.5,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 62.5,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          63,
+          0.24
+        ],
+        [
+          63.25,
+          0.32
+        ],
+        [
+          63.875,
+          0.86
+        ],
+        [
+          64.125,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          63,
+          0.24
+        ],
+        [
+          63.25,
+          0.32
+        ],
+        [
+          63.875,
+          0.86
+        ],
+        [
+          64.125,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 64.5,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 64.5,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          64.625,
+          0.14
+        ],
+        [
+          65.125,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          64.625,
+          0.14
+        ],
+        [
+          65.125,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          65.375,
+          0.5
+        ],
+        [
+          66.375,
+          0.32
+        ],
+        [
+          66.625,
+          0.74
+        ],
+        [
+          67,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          65.375,
+          0.5
+        ],
+        [
+          66.375,
+          0.32
+        ],
+        [
+          66.625,
+          0.74
+        ],
+        [
+          67,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          67.25,
+          0.14
+        ],
+        [
+          68,
+          0.32
+        ],
+        [
+          68.375,
+          0.5
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          67.25,
+          0.14
+        ],
+        [
+          68,
+          0.32
+        ],
+        [
+          68.375,
+          0.5
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          68.375,
+          0.5
+        ],
+        [
+          68.875,
+          0.24
+        ],
+        [
+          69.375,
+          0.08
+        ],
+        [
+          70,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 68.375,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 69.375,
+      "pitch": 0.08
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 70.375,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 70.375,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          71.25,
+          0.14
+        ],
+        [
+          71.625,
+          0.86
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 71.25,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 71.5,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 71.625,
+      "pitch": 0.4
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 72.25,
+      "pitch": 0.86
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 72.25,
+      "pitch": 0.86
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 73.25,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 74.25,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 74.25,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 75.25,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 75.25,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          76.375,
+          0.24
+        ],
+        [
+          76.625,
+          0.48
+        ],
+        [
+          77,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          76.375,
+          0.24
+        ],
+        [
+          76.625,
+          0.48
+        ],
+        [
+          77,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 77.375,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 77.375,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 78.375,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 78.375,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          78.875,
+          0.24
+        ],
+        [
+          79.125,
+          0.32
+        ],
+        [
+          79.75,
+          0.86
+        ],
+        [
+          80,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          78.875,
+          0.24
+        ],
+        [
+          79.125,
+          0.32
+        ],
+        [
+          79.75,
+          0.86
+        ],
+        [
+          80,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 80.375,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 80.375,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          80.5,
+          0.14
+        ],
+        [
+          81,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          80.5,
+          0.14
+        ],
+        [
+          81,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          81.25,
+          0.5
+        ],
+        [
+          82.25,
+          0.32
+        ],
+        [
+          82.5,
+          0.74
+        ],
+        [
+          82.875,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          81.25,
+          0.5
+        ],
+        [
+          82.25,
+          0.32
+        ],
+        [
+          82.5,
+          0.74
+        ],
+        [
+          82.875,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 83.25,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 83.25,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 83.75,
+      "pitch": 0.76
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 83.75,
+      "pitch": 0.76
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 84,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 84,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 84.125,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 84.125,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          84.25,
+          0.24
+        ],
+        [
+          84.75,
+          0.5
+        ],
+        [
+          85.25,
+          0.24
+        ],
+        [
+          85.875,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 84.25,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 85.25,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 86.25,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 86.25,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          87.125,
+          0
+        ],
+        [
+          87.5,
+          0.86
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 87.125,
+      "pitch": 0
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 87.25,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 87.375,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 87.5,
+      "pitch": 0.4
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 88.125,
+      "pitch": 0.86
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 88.125,
+      "pitch": 0.86
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 89.125,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 90.125,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 90.125,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 91.125,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 91.125,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          92.25,
+          0.24
+        ],
+        [
+          92.5,
+          0.48
+        ],
+        [
+          92.875,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          92.25,
+          0.24
+        ],
+        [
+          92.5,
+          0.48
+        ],
+        [
+          92.875,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 93.25,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 93.25,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 94.25,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 94.25,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          94.75,
+          0.24
+        ],
+        [
+          95,
+          0.32
+        ],
+        [
+          95.625,
+          0.86
+        ],
+        [
+          95.875,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          94.75,
+          0.24
+        ],
+        [
+          95,
+          0.32
+        ],
+        [
+          95.625,
+          0.86
+        ],
+        [
+          95.875,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 96.25,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 96.25,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          96.375,
+          0.14
+        ],
+        [
+          96.875,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          96.375,
+          0.14
+        ],
+        [
+          96.875,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          97.125,
+          0.5
+        ],
+        [
+          98.125,
+          0.32
+        ],
+        [
+          98.375,
+          0.74
+        ],
+        [
+          98.75,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          97.125,
+          0.5
+        ],
+        [
+          98.125,
+          0.32
+        ],
+        [
+          98.375,
+          0.74
+        ],
+        [
+          98.75,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          100,
+          0.74
+        ],
+        [
+          120.125,
+          0.14
+        ],
+        [
+          132,
+          0.5
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          100,
+          0.74
+        ],
+        [
+          120.125,
+          0.14
+        ],
+        [
+          132,
+          0.5
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          132,
+          0.5
+        ],
+        [
+          133.125,
+          0.6
+        ],
+        [
+          134.125,
+          0.86
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          132,
+          0.5
+        ],
+        [
+          133.125,
+          0.6
+        ],
+        [
+          134.125,
+          0.86
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          134.75,
+          0.92
+        ],
+        [
+          135.25,
+          0.5
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          134.75,
+          0.92
+        ],
+        [
+          135.25,
+          0.5
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          135.75,
+          0.24
+        ],
+        [
+          136.25,
+          0.5
+        ],
+        [
+          136.75,
+          0.24
+        ],
+        [
+          137.375,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 135.75,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 136.75,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 137.75,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 137.75,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          138.625,
+          0
+        ],
+        [
+          139,
+          0.86
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 138.625,
+      "pitch": 0
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 138.75,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 138.875,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 139,
+      "pitch": 0.4
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 139.625,
+      "pitch": 0.86
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 139.625,
+      "pitch": 0.86
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 140.625,
+      "pitch": 0.5
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 141.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 141.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 142.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 142.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          143.625,
+          0.24
+        ],
+        [
+          143.875,
+          0.48
+        ],
+        [
+          144.25,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          143.625,
+          0.24
+        ],
+        [
+          143.875,
+          0.48
+        ],
+        [
+          144.25,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 144.625,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 144.625,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 145.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 145.625,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          146.125,
+          0.24
+        ],
+        [
+          146.375,
+          0.32
+        ],
+        [
+          147,
+          0.86
+        ],
+        [
+          147.25,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          146.125,
+          0.24
+        ],
+        [
+          146.375,
+          0.32
+        ],
+        [
+          147,
+          0.86
+        ],
+        [
+          147.25,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 147.625,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 147.625,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          147.75,
+          0.14
+        ],
+        [
+          148.25,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          147.75,
+          0.14
+        ],
+        [
+          148.25,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          148.5,
+          0.5
+        ],
+        [
+          149.5,
+          0.32
+        ],
+        [
+          149.75,
+          0.74
+        ],
+        [
+          150.125,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          148.5,
+          0.5
+        ],
+        [
+          149.5,
+          0.32
+        ],
+        [
+          149.75,
+          0.74
+        ],
+        [
+          150.125,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          152,
+          0.24
+        ],
+        [
+          152.5,
+          0.5
+        ],
+        [
+          153,
+          0.24
+        ],
+        [
+          153.625,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 152,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 153,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 154,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 154,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          154.875,
+          0
+        ],
+        [
+          155.25,
+          0.86
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 154.875,
+      "pitch": 0
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 155,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 155.125,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 155.25,
+      "pitch": 0.4
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 155.875,
+      "pitch": 0.86
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 155.875,
+      "pitch": 0.86
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 156.875,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 157.875,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 157.875,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 158.875,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 158.875,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          159.75,
+          0.24
+        ],
+        [
+          160,
+          0.48
+        ],
+        [
+          160.375,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          159.75,
+          0.24
+        ],
+        [
+          160,
+          0.48
+        ],
+        [
+          160.375,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 160.75,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 160.75,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 161.75,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 161.75,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          162.25,
+          0.24
+        ],
+        [
+          162.5,
+          0.32
+        ],
+        [
+          163.125,
+          0.86
+        ],
+        [
+          163.375,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          162.25,
+          0.24
+        ],
+        [
+          162.5,
+          0.32
+        ],
+        [
+          163.125,
+          0.86
+        ],
+        [
+          163.375,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 163.75,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 163.75,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          163.875,
+          0.14
+        ],
+        [
+          164.375,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          163.875,
+          0.14
+        ],
+        [
+          164.375,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          164.625,
+          0.5
+        ],
+        [
+          165.625,
+          0.32
+        ],
+        [
+          165.875,
+          0.74
+        ],
+        [
+          166.25,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          164.625,
+          0.5
+        ],
+        [
+          165.625,
+          0.32
+        ],
+        [
+          165.875,
+          0.74
+        ],
+        [
+          166.25,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          168,
+          0.24
+        ],
+        [
+          168.5,
+          0.5
+        ],
+        [
+          169,
+          0.24
+        ],
+        [
+          169.625,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 168,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 169,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 170,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 170,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          170.875,
+          0
+        ],
+        [
+          171.25,
+          0.86
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 170.875,
+      "pitch": 0
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 171,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 171.125,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 171.25,
+      "pitch": 0.4
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 171.875,
+      "pitch": 0.86
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 171.875,
+      "pitch": 0.86
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 172.875,
+      "pitch": 0.5
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 173.875,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 173.875,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 174.875,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 174.875,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          175.75,
+          0.24
+        ],
+        [
+          176,
+          0.48
+        ],
+        [
+          176.375,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          175.75,
+          0.24
+        ],
+        [
+          176,
+          0.48
+        ],
+        [
+          176.375,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 176.75,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 176.75,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 177.75,
+      "pitch": 0.24
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 177.75,
+      "pitch": 0.24
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          178.25,
+          0.24
+        ],
+        [
+          178.5,
+          0.32
+        ],
+        [
+          179.125,
+          0.86
+        ],
+        [
+          179.375,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          178.25,
+          0.24
+        ],
+        [
+          178.5,
+          0.32
+        ],
+        [
+          179.125,
+          0.86
+        ],
+        [
+          179.375,
+          0.14
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 179.75,
+      "pitch": 0.14
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 179.75,
+      "pitch": 0.14
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          179.875,
+          0.14
+        ],
+        [
+          180.375,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          179.875,
+          0.14
+        ],
+        [
+          180.375,
+          0.68
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          180.625,
+          0.5
+        ],
+        [
+          181.625,
+          0.32
+        ],
+        [
+          181.875,
+          0.74
+        ],
+        [
+          182.25,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          180.625,
+          0.5
+        ],
+        [
+          181.625,
+          0.32
+        ],
+        [
+          181.875,
+          0.74
+        ],
+        [
+          182.25,
+          0.32
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          183,
+          0.86
+        ],
+        [
+          185,
+          0.12
+        ],
+        [
+          186,
+          0.86
+        ],
+        [
+          190.25,
+          0
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          183,
+          0.86
+        ],
+        [
+          185,
+          0.12
+        ],
+        [
+          186,
+          0.86
+        ],
+        [
+          190.25,
+          0
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          191.375,
+          0.26
+        ],
+        [
+          191.625,
+          0.5
+        ],
+        [
+          192,
+          0.16
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          191.375,
+          0.26
+        ],
+        [
+          191.625,
+          0.5
+        ],
+        [
+          192,
+          0.16
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 192.375,
+      "pitch": 0.16
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 192.375,
+      "pitch": 0.16
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 193.375,
+      "pitch": 0.26
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 193.375,
+      "pitch": 0.26
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          193.875,
+          0.26
+        ],
+        [
+          194.125,
+          0.34
+        ],
+        [
+          194.75,
+          0.88
+        ],
+        [
+          195,
+          0.16
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          193.875,
+          0.26
+        ],
+        [
+          194.125,
+          0.34
+        ],
+        [
+          194.75,
+          0.88
+        ],
+        [
+          195,
+          0.16
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "orb",
+      "beat": 195.375,
+      "pitch": 0.16
+    },
+    {
+      "hand": "right",
+      "kind": "orb",
+      "beat": 195.375,
+      "pitch": 0.16
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          195.5,
+          0.16
+        ],
+        [
+          196,
+          0.7
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          195.5,
+          0.16
+        ],
+        [
+          196,
+          0.7
+        ]
+      ]
+    },
+    {
+      "hand": "left",
+      "kind": "ribbon",
+      "points": [
+        [
+          196.25,
+          0.52
+        ],
+        [
+          197.25,
+          0.34
+        ],
+        [
+          197.5,
+          0.76
+        ],
+        [
+          197.875,
+          0.34
+        ]
+      ]
+    },
+    {
+      "hand": "right",
+      "kind": "ribbon",
+      "points": [
+        [
+          196.25,
+          0.52
+        ],
+        [
+          197.25,
+          0.34
+        ],
+        [
+          197.5,
+          0.76
+        ],
+        [
+          197.875,
+          0.34
+        ]
+      ]
+    }
+  ]
+}
